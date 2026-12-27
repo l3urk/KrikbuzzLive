@@ -23,3 +23,5 @@ Outstanding decisions include the submission deadline, handling of unfinished pr
 - Phase 3 passed tests for extras, dismissals, free hits, full innings and early chase.
 
 - Phase 4 passed local 50-client delivery and replay. Added Supabase root certificate verification.
+
+- Phase 5 passed duplicate race, locking, adjacent scoring and idempotent settlement.
