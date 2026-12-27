@@ -42,3 +42,7 @@ The Gemini background model later returned HTTP 429. Matching outcomes can use c
 ## Split deployment verification
 
 On 27 December 2026 the Vercel mobile client connected directly to Render and loaded its cached scorecard offline. The public fan-out probe measured sequences 6540–6544 on 50 simultaneous sockets. All 250 deliveries arrived in sequence, with a maximum measured time of 896 ms from the event timestamp. Reconnecting from 6541 returned 6542, 6543 and 6544 in order. These are observations from one run, not a latency guarantee. Run `URL=https://krikbuzz-live-kbhe.onrender.com python scripts/fanout.py` to repeat.
+
+## Submission hardening
+
+Expanded scorecard questions and model intent selection while constraining responses to stored facts. Added stricter commentary checks, refreshable cached AI patterns, a bounded background fallback to the already configured interactive model, and exact moderation-verdict caching. Batched prediction settlement into one SQL update and serialized each WebSocket broadcast once. Improved voice recording controls, notification permission handling, VAPID portability and offline shell cache cleanup. Added regression coverage for grounded questions, malicious model output, moderation caching, commentary validation, notification payloads and offline navigation.

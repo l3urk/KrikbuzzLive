@@ -33,7 +33,10 @@ test(
     );
     await db.query("update commentary set retry=now()");
     await worker(db, hub, async (_, data) => ({
-      lines: data.map((e) => ({ seq: e.seq, text: e.batter + " is bowled." })),
+      lines: data.map((e) => ({
+        seq: e.seq,
+        text: e.bowler + " bowls " + e.batter + " out, bowled.",
+      })),
     }))();
     assert.equal(
       (await db.query("select * from commentary where generated")).length,

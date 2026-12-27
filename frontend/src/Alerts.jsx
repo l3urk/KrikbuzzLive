@@ -1,22 +1,49 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { api, host } from "./client.js";
+import { vapidBytes } from "./push.js";
 export function Alerts({ session, login, cycle }) {
   const [active, set] = useState(() => localStorage.getItem("wicket-alerts"));
   const [err, error] = useState(""),
     [busy, wait] = useState(false);
-  if (
-    !("PushManager" in window) ||
-    !("serviceWorker" in navigator) ||
-    !import.meta.env.PROD
-  )
-    return null;
+  const supported =
+    "PushManager" in window &&
+    "Notification" in window &&
+    "serviceWorker" in navigator &&
+    import.meta.env.PROD;
+  useEffect(() => {
+    if (!supported || !active) return;
+    let mounted = true;
+    navigator.serviceWorker.ready
+      .then((worker) => worker.pushManager.getSubscription())
+      .then((sub) => {
+        if (mounted && (!sub || Notification.permission !== "granted")) {
+          localStorage.removeItem("wicket-alerts");
+          set(null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [supported, active]);
+  if (!supported) return null;
   const enabled = active === cycle;
   async function change() {
     if (!enabled && !session) return login();
     wait(true);
     error("");
     try {
+      if (
+        !enabled &&
+        Notification.permission !== "granted" &&
+        (await Notification.requestPermission()) !== "granted"
+      ) {
+        error(
+          "Notification permission was not granted. You can change it in browser settings.",
+        );
+        return;
+      }
       const worker = await navigator.serviceWorker.ready;
       let sub = await worker.pushManager.getSubscription();
       if (enabled) {
@@ -39,7 +66,7 @@ export function Alerts({ session, login, cycle }) {
         const { key } = await api("/alerts");
         if (!sub)
           sub = await worker.pushManager.subscribe({
-            applicationServerKey: key,
+            applicationServerKey: vapidBytes(key),
             userVisibleOnly: true,
           });
         const r = await api("/alerts", sub.toJSON(), session.token);

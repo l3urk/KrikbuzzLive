@@ -21,9 +21,13 @@ export async function api(path = "", data, token) {
 }
 export function useMatch() {
   const [summary, recap] = useState(null);
-  const [m, set] = useState(() =>
-    JSON.parse(localStorage.getItem("score") || "null"),
-  );
+  const [m, set] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("score") || "null");
+    } catch {
+      return null;
+    }
+  });
   const [status, online] = useState(m ? "Saved score" : "Connecting");
   const [balls, feed] = useState([]),
     [messages, chat] = useState([]),
@@ -34,7 +38,9 @@ export function useMatch() {
       stopped = false,
       timer,
       delay = 700,
-      cycle;
+      cycle,
+      connecting = false,
+      snapshotPending = null;
     const save = (row) => {
       if (!stopped)
         set((old) => {
@@ -52,15 +58,34 @@ export function useMatch() {
       if (!stopped) {
         online(navigator.onLine ? "Reconnecting" : "Offline");
         clearTimeout(timer);
-        timer = setTimeout(connect, delay);
+        if (!navigator.onLine) return;
+        timer = setTimeout(
+          connect,
+          Math.round(delay * (0.75 + Math.random() * 0.5)),
+        );
         delay = Math.min(delay * 1.5, 8000);
       }
     };
-    const snapshot = () =>
-      api()
-        .then(save)
-        .catch(() => {});
+    const snapshot = () => {
+      if (!snapshotPending)
+        snapshotPending = api()
+          .then(save)
+          .catch(() => {})
+          .finally(() => {
+            snapshotPending = null;
+          });
+      return snapshotPending;
+    };
     async function connect() {
+      if (
+        stopped ||
+        connecting ||
+        ws?.readyState === 0 ||
+        ws?.readyState === 1 ||
+        !navigator.onLine
+      )
+        return;
+      connecting = true;
       try {
         const row = await api();
         if (stopped) return;
@@ -152,6 +177,8 @@ export function useMatch() {
         };
       } catch {
         retry();
+      } finally {
+        connecting = false;
       }
     }
     connect();

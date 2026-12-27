@@ -53,3 +53,22 @@ test(
     assert.equal(rows[2].generated, false);
   },
 );
+
+test("reject commentary with unsupported shots, incorrect runs and wickets", () => {
+  assert.equal(
+    anonymize(
+      e,
+      "Jay Gill bowls to Raj Kale for a beautifully timed cover drive and one run.",
+    ),
+    null,
+  );
+  assert.equal(
+    anonymize(e, "Jay Gill bowls to Raj Kale for a single and six."),
+    null,
+  );
+  assert.equal(
+    anonymize(e, "Jay Gill dismisses Raj Kale for one run, caught."),
+    null,
+  );
+  assert.equal(anonymize(e, "Raj Kale takes a single."), null);
+});

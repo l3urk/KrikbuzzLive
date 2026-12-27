@@ -32,7 +32,7 @@ export function live(db, settle = async () => {}) {
     if (seen.size > 1000) seen.delete(seen.values().next().value);
     broadcast(row.payload);
   }
-  function deliver(ws, e) {
+  function deliver(ws, e, encoded) {
     if (ws.readyState !== 1) return;
     if (ws.bufferedAmount > 4000000)
       return ws.close(1013, "Reconnect with since");
@@ -41,12 +41,16 @@ export function live(db, settle = async () => {}) {
       if (e.seq !== ws.last + 1) return ws.close(1013, "Replay needed");
       ws.last = e.seq;
     }
-    ws.send(JSON.stringify(e));
+    ws.send(encoded ?? JSON.stringify(e));
   }
   function broadcast(e) {
+    // Serialize once for every live socket receiving the same event.
+    const encoded = JSON.stringify(e);
     for (const ws of hub.clients) {
-      if (ws.pending) ws.pending.push(e);
-      else deliver(ws, e);
+      if (ws.pending) {
+        if (ws.pending.length >= 1024) ws.close(1013, "Replay needed");
+        else ws.pending.push(e);
+      } else deliver(ws, e, encoded);
     }
   }
   let again = false;

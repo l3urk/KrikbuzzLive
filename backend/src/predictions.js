@@ -17,15 +17,15 @@ export async function board(q, cycle) {
 export async function settle(q, e) {
   if (!e.endOver) return;
   const args = [e.cycleId, e.innings, e.over];
-  const rows = await q(
-    "select fan,bucket from predictions where cycle=$1 and innings=$2 and over_no=$3 and points is null",
-    args,
+  // Score the whole over in one SQL statement while the match row is locked.
+  // This keeps settlement from growing into one database round trip per fan.
+  const actual = e.overRuns <= 5 ? 0 : e.overRuns <= 10 ? 1 : 2;
+  await q(
+    `update predictions set points=case abs((case bucket when '0-5' then 0 when '6-10' then 1 else 2 end)-$4::int)
+      when 0 then 10 when 1 then 3 else 0 end
+      where cycle=$1 and innings=$2 and over_no=$3 and points is null`,
+    [...args, actual],
   );
-  for (const { bucket, fan } of rows)
-    await q(
-      "update predictions set points=$5 where cycle=$1 and innings=$2 and over_no=$3 and fan=$4 and points is null",
-      [...args, fan, points(bucket, e.overRuns)],
-    );
   await queue(q, {
     type: "leaderboard_update",
     leaderboard: await board(q, e.cycleId),

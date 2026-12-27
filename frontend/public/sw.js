@@ -1,4 +1,4 @@
-const version = "krikbuzz-shell-4";
+const version = "krikbuzz-shell-5";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {
@@ -15,7 +15,18 @@ self.addEventListener("install", (event) =>
     })(),
   ),
 );
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) =>
+  e.waitUntil(
+    (async () => {
+      // Retain the current shell and remove superseded application caches.
+      for (const key of await caches.keys()) {
+        if (key.startsWith("krikbuzz-shell-") && key !== version)
+          await caches.delete(key);
+      }
+      await self.clients.claim();
+    })(),
+  ),
+);
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (
@@ -24,10 +35,30 @@ self.addEventListener("fetch", (e) => {
     u.pathname.startsWith("/api")
   )
     return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(u.pathname)));
+  e.respondWith(
+    fetch(e.request).catch(async () => {
+      const cache = await caches.open(version);
+      return (
+        (await cache.match(e.request.mode === "navigate" ? "/" : u.pathname)) ||
+        new Response("Offline resource unavailable", { status: 503 })
+      );
+    }),
+  );
 });
 self.addEventListener("push", (e) => {
-  const data = e.data.json();
+  let data;
+  try {
+    data = e.data?.json();
+  } catch {
+    return;
+  }
+  if (
+    !data ||
+    typeof data.title !== "string" ||
+    typeof data.body !== "string" ||
+    !Number.isInteger(data.seq)
+  )
+    return;
   e.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,

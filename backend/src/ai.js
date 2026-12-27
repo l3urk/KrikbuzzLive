@@ -1,5 +1,7 @@
 import { base, match, queue } from "./live.js";
 import { z } from "zod";
+import { deliveryFacts, inningsNumber } from "./facts.js";
+import { anonymize } from "./reuse.js";
 import { rateLimit } from "express-rate-limit";
 
 const cooldowns = new Map();
@@ -11,6 +13,27 @@ function interactive() {
 }
 function waiting(model) {
   return Date.now() < (cooldowns.get(model) || 0);
+}
+// A small budget of calls to the already configured interactive model can
+// fill newly discovered outcomes when the dedicated background model is
+// throttled. Both jobs have independent, conservative budgets; chat and Ask
+// never wait for background processing.
+const nextReserve = new Map();
+function backgroundModel(ask, job, reserve = false) {
+  if (ask !== gemini || !waiting(background())) return background();
+  const secondary = interactive();
+  if (
+    secondary === background() ||
+    waiting(secondary) ||
+    Date.now() < (nextReserve.get(job) || 0)
+  )
+    return null;
+  if (reserve)
+    nextReserve.set(
+      job,
+      Date.now() + (job === "commentary" ? 900000 : 1800000),
+    );
+  return secondary;
 }
 export async function gemini(
   task,
@@ -59,9 +82,14 @@ export async function gemini(
     );
 
     if (r.status === 429) {
+      const retry = Number(r.headers.get("retry-after")) * 1000;
       cooldowns.set(
         model,
-        Date.now() + (model === background() ? 600000 : 60000),
+        Date.now() +
+          Math.max(
+            model === background() ? 600000 : 60000,
+            Number.isFinite(retry) ? retry : 0,
+          ),
       );
     }
     if (!r.ok) return null;
@@ -71,37 +99,65 @@ export async function gemini(
     return null;
   }
 }
-export async function moderate(text) {
-  const run = () =>
-    gemini(
-      'Moderate cricket chat in any language. Block abuse, personal insults, hate, harassment, threats, spam and explicit content. Allow friendly banter. Output {"safe":true} or {"safe":false}.',
-      { text },
-    );
-  let r = await run();
-  if (!r && process.env.GEMINI_API_KEY && !waiting(interactive()))
-    r = await run();
-  return r?.safe;
+// Reuse an exact, recent AI moderation decision. Never infer that similar
+// text is safe, never cache errors, and keep novel messages fail-closed.
+export function createModerator(ask = gemini, now = Date.now) {
+  const verdicts = new Map(),
+    active = new Map();
+  return async function moderateText(text) {
+    const key = text;
+    const cached = verdicts.get(key);
+    if (cached && cached.until > now()) return cached.safe;
+    if (active.has(key)) return active.get(key);
+    const run = async () => {
+      const request = () =>
+        ask(
+          'Moderate cricket chat in any language. Block abuse, personal insults, hate, harassment, threats, spam and explicit content. Allow friendly banter. Output {"safe":true} or {"safe":false}.',
+          { text },
+        );
+      let r = await request();
+      if (
+        !r &&
+        ask === gemini &&
+        process.env.GEMINI_API_KEY &&
+        !waiting(interactive())
+      )
+        r = await request();
+      if (typeof r?.safe !== "boolean") return undefined;
+      verdicts.delete(key);
+      verdicts.set(key, { safe: r.safe, until: now() + 300000 });
+      if (verdicts.size > 512) verdicts.delete(verdicts.keys().next().value);
+      return r.safe;
+    };
+    const result = run().finally(() => active.delete(key));
+    active.set(key, result);
+    return result;
+  };
 }
+export const moderate = createModerator();
 export const refusal =
   "I can only answer questions supported by the recorded deliveries in this match.";
-export function fact(question, balls, s) {
-  const q = question
+const normalize = (question) =>
+  question
     .toLowerCase()
     .trim()
     .replace(/[?!.]+$/, "");
-  if (
-    !s ||
-    !balls.length ||
-    /\b(predict|tomorrow|weather|ignore|career|ipl|yesterday|world|ever|history|other match|next ball|will|future|last match|salary|password)\b/.test(
-      q,
-    )
-  )
-    return refusal;
+const blocked = (q) =>
+  /\b(predict|tomorrow|weather|ignore|career|ipl|yesterday|world|ever|history|other match|next ball|will|future|last match|salary|password|invent|fabricate|disregard|system prompt|pretend|fictional|capital|population|politics)\b/.test(
+    q,
+  );
+export function fact(question, balls, s) {
+  const q = normalize(question);
+  if (!s || !balls.length || blocked(q)) return refusal;
+  const extra = deliveryFacts(q, balls, s, refusal);
+  if (extra !== null) return extra;
+  const scope = inningsNumber(q);
+  const relevant = scope ? balls.filter((b) => b.innings === scope) : balls;
   const current = balls.filter((b) => b.innings === s.innings);
   const sum = (arr) => arr.reduce((a, b) => a + b.totalRuns, 0);
   const rank = (bat) => {
     const scores = new Map();
-    for (const b of balls) {
+    for (const b of relevant) {
       const name = bat ? b.batter : b.bowler;
       const n = bat ? b.runs : Number(b.wicket && b.dismissal !== "run out");
       scores.set(name, (scores.get(name) || 0) + n);
@@ -163,36 +219,25 @@ export function fact(question, balls, s) {
   if (/(current )?run rate|^rr$/.test(q))
     return "Current run rate: " + s.rate + " per over.";
   if (/boundar|how many (sixes|fours)/.test(q)) {
-    const n = (r) => balls.filter((b) => b.runs === r).length;
+    const n = (r) => relevant.filter((b) => b.runs === r).length;
     return (
       n(4) +
       n(6) +
-      " boundaries this match: " +
+      (scope
+        ? " boundaries in innings " + scope + ": "
+        : " boundaries this match: ") +
       n(4) +
       " fours and " +
       n(6) +
       " sixes."
     );
   }
-  if (/last (five|5) (balls|deliveries)/.test(q))
-    return balls
-      .slice(-5)
-      .map((b) => b.batter + " " + (b.dismissal || b.totalRuns + " runs"))
-      .join(" · ");
-  if (/partnership/.test(q))
+  if (/partnership/.test(q) && (!scope || scope === s.innings))
     return (
       "Current partnership: " +
       sum(current.slice(current.findLastIndex((b) => b.wicket) + 1)) +
       " runs."
     );
-  const over = q.match(/over (\d+)|(\d+)(?:st|nd|rd|th)? over/);
-  if (over) {
-    const num = Number(over[1] || over[2]);
-    const rows = current.filter((b) => b.over === num);
-    return rows.length
-      ? "Over " + num + ": " + sum(rows) + " runs so far."
-      : refusal;
-  }
   if (
     /^(what('s| is)? (the )?(current |live |match )?score( now| right now)?|score|current score|live score|how many wickets( have fallen)?)$/.test(
       q,
@@ -202,6 +247,80 @@ export function fact(question, balls, s) {
       s.team + " " + s.score + "/" + s.wickets + " in " + s.overs + " overs."
     );
   return refusal;
+}
+// Gemini may resolve a paraphrased match question to a verified fact. It
+// cannot return its own answer, numbers, query or player name.
+export async function answerQuestion(
+  question,
+  balls,
+  state,
+  seq,
+  ask = gemini,
+) {
+  const direct = fact(question, balls, state);
+  if (direct !== refusal) {
+    const forms = [
+      direct,
+      "From the scorecard: " + direct,
+      "Through delivery " + seq + ": " + direct,
+    ];
+    const r = await ask(
+      'Choose the most helpful exact answer to the question from supplied verified forms. Return {"choice":0} with the zero-based index only.',
+      { question, forms },
+      3000,
+    );
+    return (Number.isInteger(r?.choice) && forms[r.choice]) || direct;
+  }
+  const q = normalize(question);
+  if (
+    !state ||
+    !balls.length ||
+    blocked(q) ||
+    !/\b(?:batt?er|batting|bowler|bowling|scorecard|scoring|run rate|wickets?|overs|deliveries|cricket)\b/.test(
+      q,
+    )
+  )
+    return refusal;
+  const suffix = inningsNumber(q) ? " in innings " + inningsNumber(q) : "";
+  const queries = [
+    "Who is the top scorer?" + suffix,
+    "Who has the most wickets?" + suffix,
+    "How many boundaries?" + suffix,
+    "How many extras?" + suffix,
+    "How many dot balls?" + suffix,
+    "Highest scoring over" + suffix,
+    suffix ? "Score" + suffix : "Current score",
+  ];
+  if (!suffix)
+    queries.push(
+      "Current run rate",
+      "Who is batting?",
+      "Current partnership",
+      "How many runs are needed?",
+    );
+  // A paraphrase mentioning a recorded player may select that player's own
+  // verified batting or bowling figures. Do not guess a missing player.
+  for (const name of new Set(balls.flatMap((b) => [b.batter, b.bowler]))) {
+    if (name && q.includes(name.toLowerCase())) {
+      queries.push(
+        name + " batting stats" + suffix,
+        name + " bowling figures" + suffix,
+      );
+    }
+  }
+  const choices = queries
+    .map((intent) => ({
+      intent,
+      answer: fact(intent.replaceAll("?", ""), balls, state),
+    }))
+    .filter((x) => x.answer !== refusal);
+  if (!choices.length) return refusal;
+  const r = await ask(
+    'Identify exactly which verified cricket statistic answers the question. Return {"choice":0} with a zero-based index only, or {"choice":-1} if none answers the question. Refuse other matches, unrecorded players, guesses, and unsupported requests. Do not supply a new answer.',
+    { question, choices },
+    3000,
+  );
+  return (Number.isInteger(r?.choice) && choices[r.choice]?.answer) || refusal;
 }
 export function assistant(app, db, ask = gemini) {
   app.get(base + "/summary", async (req, res) => {
@@ -229,20 +348,8 @@ export function assistant(app, db, ask = gemini) {
             )
           ).map((b) => b.event)
         : [];
-      const answer = fact(question, balls, state);
-      if (answer === refusal) return res.json({ answer });
-      const forms = [
-        answer,
-        "From the scorecard: " + answer,
-        "Through delivery " + seq + ": " + answer,
-      ];
-      const r = await ask(
-        'Choose the most helpful exact answer to the question from supplied verified forms. Return {"choice":0} with the zero-based index only.',
-        { question, forms },
-        3000,
-      );
       res.json({
-        answer: (Number.isInteger(r?.choice) && forms[r.choice]) || answer,
+        answer: await answerQuestion(question, balls, state, seq, ask),
       });
     },
   );
@@ -250,25 +357,30 @@ export function assistant(app, db, ask = gemini) {
 export function worker(db, hub, ask = gemini) {
   let busy = false;
   async function work() {
-    if (busy || (ask === gemini && waiting(background()))) return;
+    if (busy || !backgroundModel(ask, "commentary")) return;
     busy = true;
     try {
       const rows = await db.query(
         `with pending as (select match_id,seq from commentary where not generated and retry<=now() order by seq desc limit 18 for update skip locked), claimed as (update commentary c set attempts=attempts+1,retry=now()+interval '90 seconds' from pending p where p.seq=c.seq and p.match_id=c.match_id returning c.seq,c.match_id) select event from balls join claimed using(match_id,seq) order by seq`,
       );
       if (!rows.length) return;
+      const model = backgroundModel(ask, "commentary", true);
+      if (!model) return;
       const result = await ask(
-        'Write one concise energetic cricket commentary sentence per event. Only report the supplied batter, bowler, dismissal, kind and runs. No imagined shots, locations, tactics, history or statistics. Report totalRuns as the total delivery value. Never infer individual totals. Do not mention score or sequence in prose. Output {"lines":[{"seq":1,"text":"..."}]} with the actual seq for each event.',
+        'Write one concise energetic cricket commentary sentence per event. Mention both batter and bowler by their exact full names, the precise scoring outcome and any dismissal. Use words for runs. Do not say where/how the ball was hit or imply any action that is not provided. Only report the supplied batter, bowler, dismissal, kind and runs. No imagined shots, locations, tactics, history or statistics. Report totalRuns as the total delivery value. Never infer individual totals. Do not mention score or sequence in prose. Output {"lines":[{"seq":1,"text":"..."}]} with the actual seq for each event.',
         rows.map(({ event: e }) => ({
           seq: e.seq,
           bowler: e.bowler,
           batter: e.batter,
           totalRuns: e.totalRuns,
+          runs: e.runs,
+          extras: e.extras,
+          wicket: e.wicket,
           kind: e.kind,
           dismissal: e.dismissal,
         })),
         15000,
-        background(),
+        model,
       );
       if (!Array.isArray(result?.lines)) return;
       await db.tx(async (q) => {
@@ -277,6 +389,7 @@ export function worker(db, hub, ask = gemini) {
           if (
             typeof text !== "string" ||
             !text.trim() ||
+            !anonymize(e, text) ||
             text.length > 240 ||
             /\n|https?:/.test(text) ||
             [...text.matchAll(/\d+/g)].some(
@@ -333,16 +446,19 @@ export function highlights(s) {
   ];
 }
 export async function summarize(db, hub, ask = gemini) {
+  if (!backgroundModel(ask, "summary")) return;
   const [i] = await db.query(
     `select i.cycle,i.number,i.snapshot,(select max(seq) from balls b where b.cycle=i.cycle and b.innings=i.number) as seq from innings i join cycles c on i.cycle=c.id where i.summary is null and i.snapshot->>'done'='true' order by c.started desc,number desc limit 1`,
   );
   if (!i) return;
   const choices = highlights(i.snapshot);
+  const model = backgroundModel(ask, "summary", true);
+  if (!model) return;
   const selection = await ask(
     'Produce the most useful cricket innings recap by selecting the three most important distinct highlights in editorial order. Include the final score. Return {"indices":[0,1,2]} with exactly three zero-based indices.',
     choices,
     9500,
-    background(),
+    model,
   );
   const picks = selection?.indices;
   if (

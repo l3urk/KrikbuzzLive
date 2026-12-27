@@ -406,12 +406,15 @@ function Fans({ messages, login, session }) {
     [answer, reply] = useState(""),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
-    [input, type] = useState("");
+    [input, type] = useState(""),
+    [listening, setListening] = useState(false);
+  const recognition = useRef(null);
   const bottom = useRef(),
     speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   useEffect(() => {
     if (bottom.current) bottom.current.scrollTop = bottom.current.scrollHeight;
   }, [messages, ask]);
+  useEffect(() => () => recognition.current?.abort(), []);
   async function send(text) {
     if (!ask && !session) return login();
     if (!text.trim() || busy) return;
@@ -432,11 +435,34 @@ function Fans({ messages, login, session }) {
     }
   }
   function voice() {
+    if (recognition.current) {
+      recognition.current.stop();
+      return;
+    }
+    warn("");
     const r = new speech();
+    recognition.current = r;
     r.lang = "en-IN";
-    r.onresult = (e) => type(e.results[0][0].transcript);
-    r.onerror = () => warn("Microphone unavailable. Type your question below.");
-    r.start();
+    r.interimResults = false;
+    r.continuous = false;
+    const done = () => {
+      if (recognition.current === r) recognition.current = null;
+      setListening(false);
+    };
+    r.onstart = () => setListening(true);
+    r.onresult = (e) => type(e.results[0][0].transcript.slice(0, 250));
+    r.onend = done;
+    r.onerror = (e) => {
+      if (e.error !== "aborted")
+        warn("Microphone unavailable. Type your question below.");
+      done();
+    };
+    try {
+      r.start();
+    } catch {
+      done();
+      warn("Microphone unavailable. Type your question below.");
+    }
   }
   return (
     <section className="card fans">
@@ -447,6 +473,7 @@ function Fans({ messages, login, session }) {
             key={n}
             disabled={busy}
             onClick={() => {
+              recognition.current?.abort();
               toggle(!!i);
               warn("");
               type("");
@@ -464,6 +491,7 @@ function Fans({ messages, login, session }) {
             "Who is the top scorer?",
             "How many boundaries?",
             "What is the current run rate?",
+            "How many extras?",
           ].map((q) => (
             <button key={q} onClick={() => send(q)}>
               {q}
@@ -501,6 +529,11 @@ function Fans({ messages, login, session }) {
           )}
         </div>
       )}
+      {listening && (
+        <p role="status">
+          Listening… Speak your cricket question, then review and send.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       <form
         onSubmit={(e) => {
@@ -509,7 +542,12 @@ function Fans({ messages, login, session }) {
         }}
       >
         {ask && speech && (
-          <button type="button" aria-label="Voice question" onClick={voice}>
+          <button
+            type="button"
+            aria-pressed={listening}
+            aria-label={listening ? "Stop listening" : "Voice question"}
+            onClick={voice}
+          >
             <Mic />
           </button>
         )}

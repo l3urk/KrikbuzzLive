@@ -9,7 +9,7 @@ Follow a simulated T20 between Mumbai Tides and Delhi Kites. The demo cycles con
 1. Open the match in two tabs. Watch the same delivery appear in both. Open the scorecard to compare batter and bowler figures.
 2. Choose **Sign in → New here? Create account**. Use a test email and a unique password of at least eight characters. No email confirmation is needed.
 3. Pick a bucket before the target over starts. Open the leaderboard after six legal deliveries. Exact picks earn 10, adjacent picks 3, others 0.
-4. Ask “Who is the top scorer?” and “Who will win tomorrow?” to compare a grounded answer with a refusal. Use the microphone and Listen controls on browsers with speech support.
+4. Ask “Who is the top scorer?”, “How many extras?”, or “Who will win tomorrow?” to compare a grounded answer with a refusal. Use the microphone and Listen controls on browsers with speech support.
 5. After the first online visit, switch to offline mode and reload. The last saved score is marked stale. Return online to resume. Wicket notifications require HTTPS, a supported browser, permission and an active subscription.
 
 ## Run locally
@@ -30,7 +30,7 @@ node backend/src/check-services.js
 npm run dev
 ```
 
-Vite proxies HTTP and WebSocket traffic to Express. For the production shell including offline mode, run `npm run build` then `npm start -w backend` and visit http://localhost:3000. Use a fresh local JWT_SECRET. Backend-only GEMINI_API_KEY enables generation, question phrasing and chat moderation. Without Gemini, the score, factual commentary, predictions and deterministic answers remain available. Chat fails closed with 503 when no moderation decision is available. Optional VAPID settings enable browser push. Never commit credentials or expose them via VITE_ variables.
+Vite proxies HTTP and WebSocket traffic to Express. For the production shell including offline mode, run `VITE_API_URL=http://localhost:3000 npm run build`, start the backend with `npm start -w backend`, and in another terminal run `npm exec -w frontend -- vite preview --port 5173`. Visit http://localhost:5173. Use a fresh local JWT_SECRET. Backend-only GEMINI_API_KEY enables generation, question phrasing and chat moderation. Without Gemini, the score, factual commentary, predictions and deterministic answers remain available. Chat fails closed with 503 when no moderation decision is available. Optional VAPID settings enable browser push. Never commit credentials or expose them via VITE_ variables.
 
 ## Verify
 

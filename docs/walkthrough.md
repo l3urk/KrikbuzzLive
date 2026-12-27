@@ -33,3 +33,11 @@ Separate WebSocket gateways behind a load balancer, serialize compact events onc
 ## Handling provider quotas
 
 A commentary cache groups generated wording by delivery kind, batter runs, extras, total runs, dismissal, legality and wicket. It replaces both player names and rejects mismatched figures and context-dependent phrases. The UI marks reused wording as cached. This is not a fresh inference for each repeated outcome. Unmatched deliveries stay eligible for batch generation. Interactive requests use a separately configured Gemini model so a background model cooldown does not suspend moderation. Project-wide limits can still apply.
+
+## Expanded Ask and latency improvements
+
+Named batting and bowling statistics, innings-scoped scores, over totals, extras, dot balls and recent delivery summaries are calculated from the same captured sequence. For cricket-specific paraphrases, Gemini can choose one verified fact or decline. Its output is an integer selector, and invalid choices cannot introduce text or numbers into the answer.
+
+The commentary worker validates both player names and the outcome before storing new lines. The cache refreshes every minute to incorporate newly generated patterns and publishes recent updates through the shared outbox. When the dedicated Gemini model is throttled, it can use the interactive model at most once per fifteen minutes for commentary and once per thirty minutes for an innings recap. This limits interference with fan requests. Exact AI moderation verdicts are cached for five minutes, with bounded storage and coalesced concurrent repeats. Novel messages still require a moderation decision.
+
+The live hub serializes each outgoing event once and caps its per-connection replay buffer. Scoring an entire completed over uses one set-based database update. These changes reduce serialization and database round trips under load.
