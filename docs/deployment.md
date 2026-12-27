@@ -8,7 +8,7 @@ Render connects to a dedicated Supabase PostgreSQL project and an Upstash Redis 
 
 ## Reproduce
 
-1. Use Node 24, repository root, build command `npm ci --workspace=frontend --include=dev && npm run build`, start command `node backend/src/server.js` and health path `/api/health`.
+1. Use Node 24, repository root, build command `npm ci --workspace=backend --include=dev && npm run build --workspace=backend`, start command `node backend/src/server.js` and health path `/api/health`.
 2. Configure DATABASE_URL, a long random JWT_SECRET, FRONTEND_URL and GEMINI_API_KEY as private service settings. Use a pooled PostgreSQL session URL and a dedicated role with access to its own schema. On Supabase, set the role search path to cricket and give that role ownership of the cricket schema. The app verifies the pooler certificate against the bundled [Supabase root](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt). Startup runs repeatable migrations under an advisory lock. Never use the sample credentials in production.
 3. Set AI_MODEL to a Gemini model supporting JSON generation. The demo uses gemini-flash-lite-latest. Supply VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT for opt-in Web Push. Use the same key pair across restarts. Never expose the private key to the browser.
 4. REDIS_URL is optional for a single process. Configure the same TLS Redis URL on multiple instances for cross-instance events. Use dedicated infrastructure or separate channel names for unrelated deployments.

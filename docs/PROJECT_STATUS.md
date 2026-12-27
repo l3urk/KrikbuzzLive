@@ -38,3 +38,7 @@ Browser speech support and notification permission vary. End-to-end microphone c
 The external probe now waits until each of the 50 clients has observed live traffic before selecting five common sequences. With Upstash enabled, deliveries 5992 through 5996 reached all 50 clients. The last receipts took 177, 373, 332, 267 and 146 ms respectively. Reconnection replayed 5994 through 5996 in order. Vercel served the frontend and Render handled the WebSocket. Upstash reported an active subscription and publishes.
 
 The Gemini background model later returned HTTP 429. Matching outcomes can use cached Gemini wording with the current batter and bowler. Reused lines are marked in storage and in the UI. New model requests for chat and questions use AI_INTERACTIVE_MODEL with independent backoff. If moderation is unavailable, chat continues to fail closed.
+
+## Split deployment verification
+
+On 27 December 2026 the Vercel mobile client connected directly to Render and loaded its cached scorecard offline. The public fan-out probe measured sequences 6540–6544 on 50 simultaneous sockets. All 250 deliveries arrived in sequence, with a maximum measured time of 896 ms from the event timestamp. Reconnecting from 6541 returned 6542, 6543 and 6544 in order. These are observations from one run, not a latency guarantee. Run `URL=https://krikbuzz-live-kbhe.onrender.com python scripts/fanout.py` to repeat.
