@@ -18,6 +18,7 @@ const schemas = [
   "contracts",
   "chat",
   "bonus",
+  "reuse",
   "redis",
 ].map((file) => ({ file, name: "check_" + randomBytes(8).toString("hex") }));
 try {

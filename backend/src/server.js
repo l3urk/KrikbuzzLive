@@ -1,3 +1,4 @@
+import { cachedLines } from "./reuse.js";
 import { alerts } from "./alerts.js";
 import { bridge } from "./bus.js";
 import { assistant, summarize, moderate, worker } from "./ai.js";
@@ -44,6 +45,11 @@ const recapTimer = process.env.GEMINI_API_KEY
       22000,
     )
   : null;
+const reuse = cachedLines(db, hub);
+const reuseTimer = setInterval(
+  () => reuse().catch((e) => console.warn("Commentary cache", e.code)),
+  5000,
+);
 const work = worker(db, hub);
 const timer = process.env.GEMINI_API_KEY
   ? setInterval(
@@ -55,6 +61,7 @@ for (const signal of ["SIGTERM", "SIGINT"])
   process.once(signal, () => {
     log.info({ signal }, "Draining HTTP connections");
     clearInterval(timer);
+    clearInterval(reuseTimer);
     clearInterval(recapTimer);
     closeBus?.();
     hub.stop();

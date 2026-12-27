@@ -32,3 +32,9 @@ Reconnecting with since=151 produced 152, 153, 154 in order. This short sample i
 ## Limitations
 
 Browser speech support and notification permission vary. End-to-end microphone capture and actual receipt of a background push on a physical device have not been verified. Docker Compose is configured but the development runner did not provide Docker. Native PostgreSQL and Redis processes were used instead. Gemini can throttle or delay commentary. Local factual labels are not counted as generated text. Public free hosting can sleep while idle.
+
+## Hosted Redis verification
+
+The external probe now waits until each of the 50 clients has observed live traffic before selecting five common sequences. With Upstash enabled, deliveries 5992 through 5996 reached all 50 clients. The last receipts took 177, 373, 332, 267 and 146 ms respectively. Reconnection replayed 5994 through 5996 in order. Vercel served the frontend and Render handled the WebSocket. Upstash reported an active subscription and publishes.
+
+The Gemini background model later returned HTTP 429. Matching outcomes can use cached Gemini wording with the current batter and bowler. Reused lines are marked in storage and in the UI. New model requests for chat and questions use AI_INTERACTIVE_MODEL with independent backoff. If moderation is unavailable, chat continues to fail closed.

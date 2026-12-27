@@ -2,12 +2,25 @@ import { base, match, queue } from "./live.js";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
 
-let model;
-let cooldown = 0;
-export async function gemini(task, data, timeout = 6500) {
+const cooldowns = new Map();
+function background() {
+  return process.env.AI_MODEL || "gemini-flash-lite-latest";
+}
+function interactive() {
+  return process.env.AI_INTERACTIVE_MODEL || "gemini-flash-latest";
+}
+function waiting(model) {
+  return Date.now() < (cooldowns.get(model) || 0);
+}
+export async function gemini(
+  task,
+  data,
+  timeout = 6500,
+  model = interactive(),
+) {
   const key = process.env.GEMINI_API_KEY;
-  model ||= process.env.AI_MODEL || "gemini-flash-lite-latest";
-  if (!key || Date.now() < cooldown) return null;
+
+  if (!key || waiting(model)) return null;
   const begin = Date.now();
   try {
     const r = await fetch(
@@ -44,9 +57,12 @@ export async function gemini(task, data, timeout = 6500) {
       Date.now() - begin,
       json.usageMetadata?.totalTokenCount ?? 0,
     );
-    if (r.status === 404) model = "gemini-flash-lite-latest";
+
     if (r.status === 429) {
-      cooldown = Date.now() + 30000;
+      cooldowns.set(
+        model,
+        Date.now() + (model === background() ? 600000 : 60000),
+      );
     }
     if (!r.ok) return null;
     if (json.candidates?.[0]?.finishReason === "SAFETY") return { safe: false };
@@ -62,7 +78,7 @@ export async function moderate(text) {
       { text },
     );
   let r = await run();
-  if (!r && process.env.GEMINI_API_KEY && Date.now() >= cooldown)
+  if (!r && process.env.GEMINI_API_KEY && !waiting(interactive()))
     r = await run();
   return r?.safe;
 }
@@ -234,7 +250,7 @@ export function assistant(app, db, ask = gemini) {
 export function worker(db, hub, ask = gemini) {
   let busy = false;
   async function work() {
-    if (busy || Date.now() < cooldown) return;
+    if (busy || (ask === gemini && waiting(background()))) return;
     busy = true;
     try {
       const rows = await db.query(
@@ -252,6 +268,7 @@ export function worker(db, hub, ask = gemini) {
           dismissal: e.dismissal,
         })),
         15000,
+        background(),
       );
       if (!Array.isArray(result?.lines)) return;
       await db.tx(async (q) => {
@@ -325,6 +342,7 @@ export async function summarize(db, hub, ask = gemini) {
     'Produce the most useful cricket innings recap by selecting the three most important distinct highlights in editorial order. Include the final score. Return {"indices":[0,1,2]} with exactly three zero-based indices.',
     choices,
     9500,
+    background(),
   );
   const picks = selection?.indices;
   if (

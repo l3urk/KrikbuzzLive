@@ -29,3 +29,7 @@ Chat is stricter. Acquire a per-user row lock, enforce five attempts in ten seco
 The single process will run into socket, memory and outbound network limits. A 1.5 KB event delivered to 100,000 sockets costs about 150 MB of outbound payload per ball, before transport overhead. At one delivery every three seconds that is about 50 MB/s. A reconnect storm adds database pressure and can be worse than steady traffic.
 
 Separate WebSocket gateways behind a load balancer, serialize compact events once, distribute over Redis, and keep bounded queues. Cache recent sequence ranges and snapshots, stagger reconnects with jitter and use read replicas with a consistent replay boundary. Keep the simulator single-writer. Partition history by match and time. Isolate AI work and quotas from the scoring pool. Track p99 delivery latency, event loop lag, reconnect rate, outbox age, AI backlog, pool wait and memory per connection. The 50-client result does not establish capacity at 100,000.
+
+## Handling provider quotas
+
+A commentary cache groups generated wording by delivery kind, batter runs, extras, total runs, dismissal, legality and wicket. It replaces both player names and rejects mismatched figures and context-dependent phrases. The UI marks reused wording as cached. This is not a fresh inference for each repeated outcome. Unmatched deliveries stay eligible for batch generation. Interactive requests use a separately configured Gemini model so a background model cooldown does not suspend moderation. Project-wide limits can still apply.

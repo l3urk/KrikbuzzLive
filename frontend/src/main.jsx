@@ -245,8 +245,12 @@ function Feed({ balls, s, summary }) {
                 </h4>
                 <p>{b.line || b.totalRuns + " runs"}</p>
                 <small>
-                  {b.generated ? "✦ Gemini" : "Ball data"} · {b.team} {b.score}/
-                  {b.wickets}
+                  {b.reused
+                    ? "✦ Gemini · cached"
+                    : b.generated
+                      ? "✦ Gemini"
+                      : "Ball data"}{" "}
+                  · {b.team} {b.score}/{b.wickets}
                 </small>
               </div>
             </article>

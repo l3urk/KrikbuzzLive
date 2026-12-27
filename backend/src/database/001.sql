@@ -41,3 +41,4 @@ create table if not exists alerts(
  endpoint text primary key, subscription jsonb not null, fan uuid references users, cycle uuid references cycles, created_at timestamptz default now()
 );
 create index if not exists alert_cycle on alerts(cycle);
+alter table commentary add column if not exists reused boolean not null default false;

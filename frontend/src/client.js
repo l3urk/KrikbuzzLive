@@ -138,7 +138,9 @@ export function useMatch() {
           if (e.type === "commentary")
             feed((rows) =>
               rows.map((b) =>
-                b.seq === e.seq ? { ...b, line: e.line, generated: true } : b,
+                b.seq === e.seq
+                  ? { ...b, line: e.line, generated: true, reused: !!e.reused }
+                  : b,
               ),
             );
           if (e.type === "summary") recap(e);

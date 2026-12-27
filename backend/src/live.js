@@ -144,7 +144,7 @@ export function live(db, settle = async () => {}) {
           ? null
           : cursor.min(1).max(5000).parse(req.query.limit);
       const rows = await db.query(
-        "select event,line,generated from balls join commentary using(match_id,seq) where match_id='demo' and seq>$1 order by seq limit $2",
+        "select event,line,generated,reused from balls join commentary using(match_id,seq) where match_id='demo' and seq>$1 order by seq limit $2",
         [since, limit],
       );
       res.json({ balls: rows.map(({ event, ...c }) => ({ ...event, ...c })) });
@@ -166,12 +166,12 @@ export function live(db, settle = async () => {}) {
     if (ws.last > high) return ws.close(1008, "Invalid cursor");
     while (ws.last < high && ws.readyState === 1) {
       const page = await db.query(
-        "select event,line,generated from balls join commentary using(match_id,seq) where match_id='demo' and seq>$1 and seq<=$2 order by seq limit 300",
+        "select event,line,generated,reused from balls join commentary using(match_id,seq) where match_id='demo' and seq>$1 and seq<=$2 order by seq limit 300",
         [ws.last, high],
       );
       if (!page.length) return ws.close(1011);
-      for (const { event, line, generated } of page)
-        deliver(ws, { ...event, line, generated });
+      for (const { event, line, generated, reused } of page)
+        deliver(ws, { ...event, line, generated, reused });
       while (ws.bufferedAmount > 500000 && ws.readyState === 1)
         await new Promise((r) => setTimeout(r, 20));
     }

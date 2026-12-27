@@ -1,4 +1,4 @@
-const version = "krikbuzz-shell-3";
+const version = "krikbuzz-shell-4";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {
