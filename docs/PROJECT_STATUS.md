@@ -15,3 +15,5 @@ Implemented npm workspaces, Express health API, React connection screen, environ
 Phase 1 covers PostgreSQL migrations, constraints, indexes, seed data and restart-safe initialization. Phases 2–15 remain pending. Only the health route is implemented. See [contract decisions](contract.md).
 
 Outstanding decisions include the submission deadline, handling of unfinished prediction overs and hosting availability during evaluation. Keep the initial budget at zero.
+
+- Phase 1 passed database initialization, rollback and uniqueness tests on PostgreSQL.
