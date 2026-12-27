@@ -25,3 +25,5 @@ Outstanding decisions include the submission deadline, handling of unfinished pr
 - Phase 4 passed local 50-client delivery and replay. Added Supabase root certificate verification.
 
 - Phase 5 passed duplicate race, locking, adjacent scoring and idempotent settlement.
+
+- Phase 6 passed moderation, rejection, failure and rate-limit tests with stub moderation.

@@ -26,7 +26,7 @@ export function createApp(config, db, register) {
     const code =
       e instanceof ZodError
         ? 400
-        : e.status >= 400 && e.status < 500
+        : e.status >= 400 && (e.status < 500 || e.status === 503)
           ? e.status
           : 500;
     if (code === 500) console.error("request failed", e.code);
