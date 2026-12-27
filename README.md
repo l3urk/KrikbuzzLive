@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-[Open the match centre](https://krikbuzz-live-ten-kappa.vercel.app) · [Full-stack evaluation URL](https://krikbuzz-live-kbhe.onrender.com) · [Health](https://krikbuzz-live-kbhe.onrender.com/api/health) · [Demo score](https://krikbuzz-live-kbhe.onrender.com/api/matches/demo) · [Walkthrough](docs/walkthrough.md)
+[Open the match centre](https://krikbuzz-live-ten-kappa.vercel.app) · [API and WebSocket base](https://krikbuzz-live-kbhe.onrender.com) · [Health](https://krikbuzz-live-kbhe.onrender.com/api/health) · [Demo score](https://krikbuzz-live-kbhe.onrender.com/api/matches/demo) · [Walkthrough](docs/walkthrough.md)
 
 Follow a simulated T20 between Mumbai Tides and Delhi Kites. The demo cycles continuously while the backend is active. Signed-out visitors can watch, inspect the scorecard and ask questions. Sign in to predict the next over, chat, and opt into wicket alerts.
 

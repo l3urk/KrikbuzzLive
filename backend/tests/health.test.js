@@ -32,3 +32,33 @@ test("invalid ports and origins fail configuration", () => {
   ])
     assert.equal(settings.safeParse(env).success, false);
 });
+
+test("backend only redirects the old bookmark and never serves UI files", async () => {
+  const web = "https://krikbuzz-live-ten-kappa.vercel.app";
+  const server = request(createApp({ ...config, FRONTEND_URL: web }));
+  const r = await server
+    .get("/")
+    .expect(302)
+    .expect("Location", web + "/");
+  assert.equal(r.text, "");
+  for (const route of [
+    "/index.html",
+    "/assets/old.js",
+    "/sw.js",
+    "/manifest.webmanifest",
+    "/icon.svg",
+    "/api/unknown",
+  ])
+    await server
+      .get(route)
+      .expect("Content-Type", /json/)
+      .expect(404, { error: "Not found" });
+  await server
+    .options("/api/matches/demo/predictions")
+    .set("Origin", web)
+    .set("Access-Control-Request-Method", "POST")
+    .set("Access-Control-Request-Headers", "authorization,content-type")
+    .expect(204)
+    .expect("Access-Control-Allow-Origin", web)
+    .expect("Access-Control-Allow-Headers", "authorization,content-type");
+});

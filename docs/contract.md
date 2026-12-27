@@ -1,6 +1,6 @@
 # HTTP and WebSocket contract
 
-Use the same origin as the frontend. All payloads are JSON. Authenticated requests use `Authorization: Bearer <token>`. Tokens are signed and limited to 24 hours. The application checks the current database role on protected requests. Client role fields are ignored.
+Use `https://krikbuzz-live-kbhe.onrender.com` for HTTP and `wss://krikbuzz-live-kbhe.onrender.com` for WebSockets. Vercel also forwards HTTP requests under `/api`. All payloads are JSON. Authenticated requests use `Authorization: Bearer <token>`. Tokens are signed and limited to 24 hours. The application checks the current database role on protected requests. Client role fields are ignored.
 
 | Method and route | Input | Success |
 | --- | --- | --- |

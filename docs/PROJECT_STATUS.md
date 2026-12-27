@@ -1,6 +1,6 @@
 # Project status · 27 December 2026
 
-[Vercel frontend](https://krikbuzz-live-ten-kappa.vercel.app) · [Full-stack demo](https://krikbuzz-live-kbhe.onrender.com) · [Test contract](contract.md) · [Operations](deployment.md) · [Technical walkthrough](walkthrough.md)
+[Vercel frontend](https://krikbuzz-live-ten-kappa.vercel.app) · [API and WebSocket base](https://krikbuzz-live-kbhe.onrender.com) · [Test contract](contract.md) · [Operations](deployment.md) · [Technical walkthrough](walkthrough.md)
 
 ## Verified on the public demo
 

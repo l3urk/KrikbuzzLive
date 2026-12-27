@@ -45,6 +45,20 @@ test(
         .set("Authorization", "Bearer " + token)
         .send(data);
     await post("/simulate", {}).expect(403);
+    await api
+      .post(base + "/simulate")
+      .send({ action: "pause" })
+      .expect(401);
+    await db.query(
+      "update users set role='admin' where email='test@example.org'",
+    );
+    await post("/simulate", { action: "pause" }).expect(200, {
+      running: false,
+    });
+    assert.equal(await hub.tick(), undefined);
+    await post("/simulate", { action: "resume" }).expect(200, {
+      running: true,
+    });
     const tick = () => hub.tick(0, () => ({ runs: 1 }));
     await tick();
     const predict = () =>

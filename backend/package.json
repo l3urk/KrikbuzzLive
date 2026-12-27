@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node --check src/server.js && node --test tests/health.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
