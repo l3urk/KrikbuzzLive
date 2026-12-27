@@ -1,12 +1,27 @@
-# Contract decisions
+# HTTP and WebSocket contract
 
-The design uses a single Node process initially, with PostgreSQL as the source of truth. The following are acceptance targets, not implemented features.
+Use the same origin as the frontend. All payloads are JSON. Authenticated requests use `Authorization: Bearer <token>`. Tokens are signed and limited to 24 hours. The application checks the current database role on protected requests. Client role fields are ignored.
 
-- Auth must return token and user on signup and login. Use Bearer authorization on protected routes and check admin privileges server-side for simulation.
-- Keep the demo ID stable across T20 cycles. Advance sequence on every delivery including extras. Advance the over on legal deliveries only. Append the delivery, score and outbox record in one transaction.
-- Return every ball strictly after since in ascending order in the balls array. Internal paging must not truncate an evaluator request without an explicit limit.
-- Subscribe before reading the committed high-water mark on /ws. Buffer incoming messages, replay through the mark, then drain in sequence and suppress duplicates. Test reconnects during active writes. Measure every delivery on 50 live clients against the one-second limit.
-- Lock predictions against the same state row as the first delivery, even for an illegal ball. Enforce per-user uniqueness within match, cycle, innings and over. Settle once, using 10 for the exact bucket and 3 for an adjacent bucket.
-- Enforce five chat messages per user per match per ten seconds. Reject abuse with HTTP 422 before broadcast.
-- Queue commentary after persistence. Keep one result per sequence and visibly distinguish temporary fallback text. Ask returns an answer derived from stored data via allowlisted queries. Refuse unsupported questions.
-- Prioritize mandatory requirements before multi-instance Redis fan-out, three-highlight summaries and bonus work.
+| Method and route | Input | Success |
+| --- | --- | --- |
+| GET /api/health | None | 200, exactly {"status":"ok"} |
+| POST /api/auth/signup | email, password, name | 201, token and user |
+| POST /api/auth/login | email, password | 200, token and user |
+| GET /api/matches | None | matches array |
+| GET /api/matches/demo | None | id, seq, state, running, due |
+| GET /api/matches/demo/balls?since=0 | Optional limit 1–5000 | balls in ascending order, strictly after since. Omit limit for all later events |
+| POST /api/matches/demo/predictions | Auth, numeric innings and over, bucket string 0-5, 6-10 or 11+. Optional cycleId | 201, accepted |
+| GET /api/matches/demo/leaderboard | None | leaderboard by points then exact predictions, earliest submission and ID |
+| GET /api/matches/demo/chat | None | 60 most recent messages, oldest to newest |
+| POST /api/matches/demo/chat | Auth, text | 201, moderated message |
+| POST /api/matches/demo/ask | question | 200, answer |
+| POST /api/matches/demo/simulate | Admin, action start, resume, pause or stop | running flag |
+| GET /api/matches/demo/summary | None | Most recent three-highlight recap or null |
+| GET /api/matches/demo/alerts | Push configured | VAPID public key |
+| POST or DELETE /api/matches/demo/alerts | Auth, browser subscription or endpoint | Subscribe for current cycle or remove |
+
+The only seeded match is demo. Errors include 400 for invalid fields, 401 for invalid credentials, 403 for an insufficient role, 409 for duplicate or closed predictions, 422 for blocked chat, 429 for throttling and 503 if moderation cannot decide.
+
+Open `/ws?matchId=demo&since=151` over WSS on the hosted service. The stream sends the missed deliveries before live ones. Filter by type. Ball events include seq, matchId, cycleId, innings, over, ball, runs, extras, totalRuns, isLegal, wicket, score and wickets. Only ball events advance the replay cursor. Commentary is keyed by seq. Chat, summary and leaderboard_update are separate event types.
+
+The legal delivery count determines the over display. Predictions use one-based over numbers. As soon as any delivery is attempted in over 1, predict over 2. Only one cycle is active. The permanent sequence is independent of cycle-local predictions.

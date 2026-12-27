@@ -5,7 +5,7 @@ export default [
   js.configs.recommended,
   { files: ["**/*.js"], languageOptions: { globals: globals.node } },
   {
-    files: ["**/*.jsx","frontend/src/*.js"],
+    files: ["**/*.jsx", "frontend/src/*.js"],
     plugins: { react },
     languageOptions: {
       globals: globals.browser,

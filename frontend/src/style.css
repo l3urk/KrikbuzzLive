@@ -612,3 +612,25 @@ dialog input {
     height: 200px;
   }
 }
+.alerts {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--green);
+}
+.alerts small {
+  display: block;
+}
+.recap {
+  border-top: 1px solid var(--line);
+  padding: 15px 22px;
+  background: #f4f9ed;
+}
+.recap summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+}
+.recap li {
+  font-size: 14px;
+  margin: 7px 0;
+}

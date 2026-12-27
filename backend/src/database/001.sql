@@ -37,3 +37,7 @@ create table if not exists commentary (
 );
 create index if not exists pending on commentary(retry) where not generated;
 create table if not exists outbox(id serial primary key,payload jsonb not null,created_at timestamptz default now());
+create table if not exists alerts(
+ endpoint text primary key, subscription jsonb not null, fan uuid references users, cycle uuid references cycles, created_at timestamptz default now()
+);
+create index if not exists alert_cycle on alerts(cycle);

@@ -1,3 +1,4 @@
+import { Alerts } from "./Alerts.jsx";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -202,7 +203,7 @@ function Score({ s, balls, status }) {
     </section>
   );
 }
-function Feed({ balls, s }) {
+function Feed({ balls, s, summary }) {
   const [tab, change] = useState("Commentary");
   return (
     <section className="card feed">
@@ -217,6 +218,16 @@ function Feed({ balls, s }) {
           </button>
         ))}
       </nav>
+      {summary && (
+        <details className="recap">
+          <summary>✦ Latest innings recap · {summary.team}</summary>
+          <ul>
+            {summary.highlights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {tab === "Commentary" ? (
         <div>
           {balls.length === 0 && <p>Waiting for the first ball…</p>}
@@ -364,6 +375,7 @@ function Predict({ s, session, login, board }) {
           </small>
         </>
       )}
+      <Alerts session={session} login={login} cycle={s.cycleId} />
       <button
         className="leaders"
         onClick={() => toggle(!show)}
@@ -512,7 +524,7 @@ function Fans({ messages, login, session }) {
   );
 }
 function App() {
-  const { m, status, balls, messages, board } = useMatch(),
+  const { m, status, balls, messages, board, summary } = useMatch(),
     s = m?.state;
   const [session, save] = useState(null),
     [show, open] = useState(false);
@@ -558,7 +570,7 @@ function App() {
               <Predict {...{ s, session, login, board }} />
               <Fans {...{ messages, session, login }} />
             </aside>
-            <Feed {...{ s, balls }} />
+            <Feed {...{ s, balls, summary }} />
           </div>
         ) : (
           <div className="loading">Loading match data…</div>

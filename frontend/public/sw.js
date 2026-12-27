@@ -1,4 +1,4 @@
-const version = "krikbuzz-shell-1";
+const version = "krikbuzz-shell-2";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {
@@ -25,4 +25,18 @@ self.addEventListener("fetch", (e) => {
   )
     return;
   e.respondWith(fetch(e.request).catch(() => caches.match(u.pathname)));
+});
+self.addEventListener("push", (e) => {
+  const data = e.data.json();
+  e.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      tag: "wicket-" + data.seq,
+      icon: "/icon.svg",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.openWindow("/"));
 });

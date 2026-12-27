@@ -4,6 +4,9 @@ export function database(url) {
   const pool = new pg.Pool({
     connectionString: url,
     max: 8,
+    ...(/^check_[a-f0-9]{16}$/.test(process.env.TEST_DB)
+      ? { options: "-c search_path=" + process.env.TEST_DB }
+      : {}),
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 20000,
     ...(url?.includes(".pooler.supabase.com")

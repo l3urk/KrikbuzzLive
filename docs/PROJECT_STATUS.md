@@ -1,33 +1,34 @@
-# Project status
+# Project status · 27 December 2026
 
-## Phase 0 — repository setup
+[Public demo](https://krikbuzz-live-kbhe.onrender.com) · [Test contract](contract.md) · [Operations](deployment.md) · [Technical walkthrough](walkthrough.md)
 
-Implemented npm workspaces, Express health API, React connection screen, environment examples, service checks, Docker Compose and automated checks. Existing license preserved.
+## Verified on the public demo
 
-- Passed locally on Node 24 with lint, four Node tests and a Vite production build.
-- Passed real PostgreSQL SELECT and Redis PING with local processes. Verified the health response through the frontend proxy.
-- Chromium smoke checks passed at 375 and 1280 pixels for initial connection, failed request, retry and horizontal overflow.
-- No known failing application tests. Docker Compose execution and hosted checks remain unverified locally. No production resources provisioned.
-- No Gemini key is required for Phase 0. Model access and quota remain untested.
+A synthetic fan signed up, logged in and received 403 on the administrator endpoint. Health, match list, demo state and since-based history returned 200. Chat accepted a cricket question and blocked abuse with 422. A prediction returned 201, its duplicate returned 409 and the leaderboard returned 200. Ask returned the recorded batting and bowling leaders and refused a future outcome. The asynchronous Gemini worker produced persisted commentary.
 
-## Next
+### 50-client sample
 
-Phase 1 covers PostgreSQL migrations, constraints, indexes, seed data and restart-safe initialization. Phases 2–15 remain pending. Only the health route is implemented. See [contract decisions](contract.md).
+Measured from the server timestamp just before commit to the final client receipt in an external Python probe. Clock differences can affect absolute times. The spread uses one client machine's clock. Each client checked contiguous sequence numbers.
 
-Outstanding decisions include the submission deadline, handling of unfinished prediction overs and hosting availability during evaluation. Keep the initial budget at zero.
+| Sequence | Clients | First-to-last spread | Last receipt after event |
+| --- | ---: | ---: | ---: |
+| 151 | 50 | 100 ms | 204 ms |
+| 152 | 50 | 80 ms | 158 ms |
+| 153 | 50 | 60 ms | 141 ms |
+| 154 | 50 | 95 ms | 161 ms |
 
-- Phase 1 passed database initialization, rollback and uniqueness tests on PostgreSQL.
+Reconnecting with since=151 produced 152, 153, 154 in order. This short sample is specific to the measured deployment and network. It is not a latency guarantee. The probe is in scripts/fanout.py.
 
-- Phase 2 passed signup, login, duplicate, role escalation and bearer checks.
+## Development and checks
 
-- Phase 3 passed tests for extras, dismissals, free hits, full innings and early chase.
+- Phase 0 completed the npm workspaces, React/Vite and Express startup, health route and Compose configuration.
+- Phases 1–3 covered PostgreSQL migrations and rollback, bcrypt and role checks, cricket extras, dismissals, free hits, innings transitions and chase completion.
+- Phases 4–6 covered reconnect ordering, a 50-client local run, concurrent duplicate predictions, idempotent scoring, moderation failures and chat throttling.
+- Phase 7 implemented queued Gemini commentary, deterministic answer validation and refusal tests.
+- Phases 8–11 connected the match UI. Local Chromium checks at 375 and 1280 pixels covered account creation, predictions, Ask, scorecard and offline reload.
+- Phase 12 verified delivery between two local hubs via Redis. The public deployment uses one Node instance.
+- Phases 13–15 added isolated integration checks, live deployment, contract notes and walkthrough material. The bonus tests check push endpoint restrictions, durable commentary retries, restart recovery and validated highlights.
 
-- Phase 4 passed local 50-client delivery and replay. Added Supabase root certificate verification.
+## Limitations
 
-- Phase 5 passed duplicate race, locking, adjacent scoring and idempotent settlement.
-
-- Phase 6 passed moderation, rejection, failure and rate-limit tests with stub moderation.
-
-- Phases 7–11 passed grounded answer tests, mobile and desktop smoke tests, offline reload, and build. Hosted commentary confirmed.
-
-- Phase 12 passed fan-out across two local hubs sharing PostgreSQL and Redis. Public service runs a single instance.
+Browser speech support and notification permission vary. End-to-end microphone capture and actual receipt of a background push on a physical device have not been verified. Docker Compose is configured but the development runner did not provide Docker. Native PostgreSQL and Redis processes were used instead. Gemini can throttle or delay commentary. Local factual labels are not counted as generated text. Public free hosting can sleep while idle.

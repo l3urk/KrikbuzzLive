@@ -17,14 +17,20 @@ export function live(db, settle = async () => {}) {
   let busy = false,
     publishing = false;
   const jobs = [];
-  let publish=null
-  const seen=new Set()
-  const link=fn=>{publish=fn}
-  function local(row){
-    if(seen.has(row.id))return
-    seen.add(row.id)
-    if(seen.size>1000)seen.delete(seen.values().next().value)
-    broadcast(row.payload)
+  let notify = async () => {};
+  const onDelivery = (fn) => {
+    notify = fn;
+  };
+  let publish = null;
+  const seen = new Set();
+  const link = (fn) => {
+    publish = fn;
+  };
+  function local(row) {
+    if (seen.has(row.id)) return;
+    seen.add(row.id);
+    if (seen.size > 1000) seen.delete(seen.values().next().value);
+    broadcast(row.payload);
   }
   function deliver(ws, e) {
     if (ws.readyState !== 1) return;
@@ -52,8 +58,8 @@ export function live(db, settle = async () => {}) {
     publishing = true;
     try {
       const rows = await db.query("select * from outbox order by id limit 200");
-      for (const row of rows) local(row)
-      if(publish)await Promise.all(rows.map(row=>publish(row)))
+      for (const row of rows) local(row);
+      if (publish) await Promise.all(rows.map((row) => publish(row)));
       if (rows.length)
         await db.query("delete from outbox where id=any($1::int[])", [
           rows.map((r) => r.id),
@@ -118,7 +124,9 @@ export function live(db, settle = async () => {}) {
         if (event.endOver || s.done) await settle(q, event);
         return event;
       });
-      if (e) await flush().catch(err=>console.warn("Outbox pending",err.code));
+      if (e) notify(e).catch((err) => console.error("Wicket alerts", err.code));
+      if (e)
+        await flush().catch((err) => console.warn("Outbox pending", err.code));
       return e;
     } finally {
       busy = false;
@@ -225,5 +233,15 @@ export function live(db, settle = async () => {}) {
     for (const ws of hub.clients) ws.terminate();
     hub.close();
   }
-  return { routes, attach, tick, flush, broadcast, stop, link,local };
+  return {
+    routes,
+    attach,
+    onDelivery,
+    tick,
+    flush,
+    broadcast,
+    stop,
+    link,
+    local,
+  };
 }

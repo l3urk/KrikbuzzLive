@@ -10,6 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "integration": "node scripts/integration.js",
     "dev": "concurrently -k \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "test": "npm test -w backend",
     "build": "npm run build -w frontend",

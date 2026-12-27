@@ -1,10 +1,12 @@
 import { base, match, queue } from "./live.js";
 import { z } from "zod";
 import { rateLimit } from "express-rate-limit";
-const key = process.env.GEMINI_API_KEY;
-let model = process.env.AI_MODEL || "gemini-flash-lite-latest";
+
+let model;
 let cooldown = 0;
 export async function gemini(task, data, timeout = 6500) {
+  const key = process.env.GEMINI_API_KEY;
+  model ||= process.env.AI_MODEL || "gemini-flash-lite-latest";
   if (!key || Date.now() < cooldown) return null;
   const begin = Date.now();
   try {
@@ -43,7 +45,9 @@ export async function gemini(task, data, timeout = 6500) {
       json.usageMetadata?.totalTokenCount ?? 0,
     );
     if (r.status === 404) model = "gemini-flash-lite-latest";
-    if (r.status === 429) cooldown = Date.now() + 30000;
+    if (r.status === 429) {
+      cooldown = Date.now() + 30000;
+    }
     if (!r.ok) return null;
     if (json.candidates?.[0]?.finishReason === "SAFETY") return { safe: false };
     return JSON.parse(json.candidates[0].content.parts.at(-1).text);
@@ -52,10 +56,14 @@ export async function gemini(task, data, timeout = 6500) {
   }
 }
 export async function moderate(text) {
-  const r = await gemini(
-    'Moderate cricket chat in any language. Block abuse, personal insults, hate, harassment, threats, spam and explicit content. Allow friendly banter. Output {"safe":true} or {"safe":false}.',
-    { text },
-  );
+  const run = () =>
+    gemini(
+      'Moderate cricket chat in any language. Block abuse, personal insults, hate, harassment, threats, spam and explicit content. Allow friendly banter. Output {"safe":true} or {"safe":false}.',
+      { text },
+    );
+  let r = await run();
+  if (!r && process.env.GEMINI_API_KEY && Date.now() >= cooldown)
+    r = await run();
   return r?.safe;
 }
 export const refusal =
@@ -180,6 +188,12 @@ export function fact(question, balls, s) {
   return refusal;
 }
 export function assistant(app, db, ask = gemini) {
+  app.get(base + "/summary", async (req, res) => {
+    const [row] = await db.query(
+      "select summary from innings where summary is not null order by (summary->>'seq')::int desc limit 1",
+    );
+    res.json({ summary: row?.summary || null });
+  });
   app.post(
     base + "/ask",
     rateLimit({ windowMs: 60000, limit: 30 }),
@@ -272,4 +286,68 @@ export function worker(db, hub, ask = gemini) {
     }
   }
   return work;
+}
+
+export function highlights(s) {
+  const best = [...s.batters].sort((a, b) => b.runs - a.runs)[0];
+  const star = [...s.bowlers].sort(
+    (a, b) => b.wickets - a.wickets || a.runs - b.runs,
+  )[0];
+  const legal = s.legal;
+  return [
+    s.team +
+      " finished on " +
+      s.score +
+      "/" +
+      s.wickets +
+      " in " +
+      s.overs +
+      " overs.",
+    best.name +
+      " led the batting with " +
+      best.runs +
+      " off " +
+      best.balls +
+      ".",
+    star.name + " took " + star.wickets + " for " + star.runs + ".",
+    s.team + " scored at " + s.rate + " runs per over.",
+    legal + " legal deliveries were bowled.",
+    ...(s.result ? [s.result + "."] : []),
+  ];
+}
+export async function summarize(db, hub, ask = gemini) {
+  const [i] = await db.query(
+    `select i.cycle,i.number,i.snapshot,(select max(seq) from balls b where b.cycle=i.cycle and b.innings=i.number) as seq from innings i join cycles c on i.cycle=c.id where i.summary is null and i.snapshot->>'done'='true' order by c.started desc,number desc limit 1`,
+  );
+  if (!i) return;
+  const choices = highlights(i.snapshot);
+  const selection = await ask(
+    'Produce the most useful cricket innings recap by selecting the three most important distinct highlights in editorial order. Include the final score. Return {"indices":[0,1,2]} with exactly three zero-based indices.',
+    choices,
+    9500,
+  );
+  const picks = selection?.indices;
+  if (
+    !Array.isArray(picks) ||
+    picks.length !== 3 ||
+    new Set(picks).size !== 3 ||
+    !picks.includes(0) ||
+    picks.some((n) => !Number.isInteger(n) || !choices[n])
+  )
+    return;
+  const summary = {
+    type: "summary",
+    seq: i.seq,
+    team: i.snapshot.team,
+    innings: i.number,
+    highlights: picks.map((n) => choices[n]),
+  };
+  await db.tx(async (q) => {
+    const done = await q(
+      "update innings set summary=$3 where cycle=$1 and number=$2 and summary is null returning number",
+      [i.cycle, i.number, summary],
+    );
+    if (done.length) await queue(q, summary);
+  });
+  await hub.flush();
 }

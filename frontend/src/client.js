@@ -20,6 +20,7 @@ export async function api(path = "", data, token) {
   return body;
 }
 export function useMatch() {
+  const [summary, recap] = useState(null);
   const [m, set] = useState(() =>
     JSON.parse(localStorage.getItem("score") || "null"),
   );
@@ -80,6 +81,9 @@ export function useMatch() {
           delay = 700;
           online("Live");
           snapshot();
+          api("/summary")
+            .then((r) => recap(r.summary))
+            .catch(() => {});
           api("/chat")
             .then((r) =>
               chat((old) =>
@@ -137,6 +141,7 @@ export function useMatch() {
                 b.seq === e.seq ? { ...b, line: e.line, generated: true } : b,
               ),
             );
+          if (e.type === "summary") recap(e);
           if (e.type === "chat")
             chat((rows) =>
               rows.some((r) => r.id === e.id) ? rows : [...rows, e].slice(-60),
@@ -169,5 +174,5 @@ export function useMatch() {
       window.removeEventListener("offline", offline);
     };
   }, []);
-  return { m, status, balls, messages, board };
+  return { m, status, balls, messages, board, summary };
 }

@@ -31,13 +31,11 @@ test(
     );
     const {
       body: { token },
-    } = await api
-      .post("/api/auth/signup")
-      .send({
-        email: "chat@example.org",
-        password: "localpassword",
-        name: "Raj",
-      });
+    } = await api.post("/api/auth/signup").send({
+      email: "chat@example.org",
+      password: "localpassword",
+      name: "Raj",
+    });
     const send = (text) =>
       api
         .post(base + "/chat")
