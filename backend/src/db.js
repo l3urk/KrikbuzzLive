@@ -6,7 +6,18 @@ export function database(url) {
     max: 8,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 20000,
-    options: "-c search_path=cricket,public",
+    ...(url?.includes(".pooler.supabase.com")
+      ? {
+          connectionString: url.split("?")[0],
+          ssl: {
+            ca: readFileSync(
+              new URL("./database/supabase.crt", import.meta.url),
+              "utf8",
+            ),
+            rejectUnauthorized: true,
+          },
+        }
+      : {}),
   });
   pool.on("error", (err) => console.error("DB pool", err.code));
   const query = async (sql, args) => (await pool.query(sql, args)).rows;
@@ -14,6 +25,8 @@ export function database(url) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      if (url?.includes(".pooler.supabase.com"))
+        await client.query("set local search_path to cricket");
       const result = await fn(
         async (sql, args) => (await client.query(sql, args)).rows,
       );

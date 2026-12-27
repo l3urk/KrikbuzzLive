@@ -1,3 +1,4 @@
+import { live } from "./live.js";
 import { database } from "./db.js";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
@@ -13,12 +14,18 @@ const log = pino({ level: config.LOG_LEVEL });
 const db = database(process.env.DATABASE_URL);
 await db.init();
 config.JWT_SECRET = process.env.JWT_SECRET;
-const server = createApp(config, db).listen(config.PORT, "0.0.0.0", () =>
-  log.info({ port: config.PORT }, "API ready"),
+const hub = live(db);
+const server = createApp(config, db, hub.routes).listen(
+  config.PORT,
+  "0.0.0.0",
+  () => log.info({ port: config.PORT }, "API ready"),
 );
+hub.attach(server, process.env.SIMULATOR_ENABLED !== "false");
 for (const signal of ["SIGTERM", "SIGINT"])
   process.once(signal, () => {
     log.info({ signal }, "Draining HTTP connections");
+    hub.stop();
+    db.close();
     server.close(() => log.info("HTTP server stopped"));
     setTimeout(() => server.closeAllConnections(), 5000).unref();
   });

@@ -44,12 +44,10 @@ export function auth(app, db, secret) {
           fail(401, "Invalid email or password");
       }
       const { id, name, email, role } = user;
-      res
-        .status(signup ? 201 : 200)
-        .json({
-          token: jwt.sign({ sub: id }, secret, { expiresIn: "1d" }),
-          user: { id, name, email, role },
-        });
+      res.status(signup ? 201 : 200).json({
+        token: jwt.sign({ sub: id }, secret, { expiresIn: "1d" }),
+        user: { id, name, email, role },
+      });
     });
   return async (req, res, next) => {
     let id;

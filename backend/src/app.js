@@ -30,16 +30,14 @@ export function createApp(config, db, register) {
           ? e.status
           : 500;
     if (code === 500) console.error("request failed", e.code);
-    res
-      .status(code)
-      .json({
-        error:
-          code === 500
-            ? "Service unavailable"
-            : code === 400
-              ? "Invalid request"
-              : e.message,
-      });
+    res.status(code).json({
+      error:
+        code === 500
+          ? "Service unavailable"
+          : code === 400
+            ? "Invalid request"
+            : e.message,
+    });
   });
   app.use((_req, res) => res.status(404).json({ error: "Not found" }));
   return app;
