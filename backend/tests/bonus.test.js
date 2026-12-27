@@ -60,3 +60,93 @@ test(
     assert.equal(next.seq, 11);
   },
 );
+
+import { alerts } from "../src/alerts.js";
+import { generateVAPIDKeys } from "web-push";
+import { randomBytes } from "node:crypto";
+import { createApp } from "../src/app.js";
+import request from "supertest";
+
+test(
+  "opted-in fan receives the correct wicket push payload only on a wicket",
+  { skip: !process.env.TEST_DB },
+  async (t) => {
+    const db = database(process.env.DATABASE_URL);
+    await db.init();
+    const hub = live(db);
+    const keys = generateVAPIDKeys();
+    const opts = {
+      VAPID_PUBLIC_KEY: keys.publicKey,
+      VAPID_PRIVATE_KEY: keys.privateKey,
+      VAPID_SUBJECT: "mailto:local-test@example.invalid",
+    };
+    const previous = Object.fromEntries(
+      Object.keys(opts).map((k) => [k, process.env[k]]),
+    );
+    Object.assign(process.env, opts);
+    const notifications = [];
+    t.after(async () => {
+      for (const k of Object.keys(previous)) {
+        if (previous[k] === undefined) delete process.env[k];
+        else process.env[k] = previous[k];
+      }
+      hub.stop();
+      await db.close();
+    });
+    const api = request(
+      createApp(
+        {
+          JWT_SECRET: process.env.JWT_SECRET,
+          FRONTEND_URL: "http://localhost:5173",
+        },
+        db,
+        (app, protect) => {
+          hub.routes(app, protect);
+          alerts(app, protect, db, hub, async (sub, payload) =>
+            notifications.push({ sub, payload: JSON.parse(payload) }),
+          );
+        },
+      ),
+    );
+    await hub.tick(0, () => ({ runs: 1 }));
+    const {
+      body: { token },
+    } = await api
+      .post("/api/auth/signup")
+      .send({
+        email: "push-test@example.invalid",
+        password: "local-test123",
+        name: "Push tester",
+      })
+      .expect(201);
+    const subscription = {
+      endpoint: "https://fcm.googleapis.com/fcm/send/local-test",
+      keys: {
+        p256dh: keys.publicKey,
+        auth: randomBytes(16).toString("base64url"),
+      },
+    };
+    await api
+      .post("/api/matches/demo/alerts")
+      .set("Authorization", "Bearer " + token)
+      .send(subscription)
+      .expect(200);
+    await hub.tick(0, () => ({ runs: 1 }));
+    assert.equal(notifications.length, 0);
+    const e = await hub.tick(0, () => ({ dismissal: "bowled" }));
+    const deadline = Date.now() + 2000;
+    while (!notifications.length && Date.now() < deadline)
+      await new Promise((r) => setTimeout(r, 10));
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].sub.endpoint, subscription.endpoint);
+    const payload = notifications[0].payload;
+    assert.equal(payload.seq, e.seq);
+    assert.equal(
+      payload.title,
+      "Wicket! " + e.team + " " + e.score + "/" + e.wickets,
+    );
+    assert.ok(
+      payload.body.includes(e.batter) && payload.body.includes(e.dismissal),
+    );
+  },
+);

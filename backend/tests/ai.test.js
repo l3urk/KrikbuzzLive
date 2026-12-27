@@ -52,13 +52,13 @@ test("specific player, innings, extras, over and recent-delivery answers are gro
   );
   assert.match(
     q(bowler + " bowling figures"),
-    /0 wicket\(s\) for 11 runs from 0.4 overs/,
+    /0 wickets for 11 runs from 0.4 overs/,
   );
-  assert.match(q("How many extras?"), /^1 extras/);
+  assert.match(q("How many extras?"), /^1 extra/);
   assert.match(q("How many dot balls?"), /^2 dot balls/);
   assert.match(
     q("How many runs in over 1?"),
-    /11 runs, 1 wicket\(s\) from 4 legal balls/,
+    /11 runs, 1 wicket from 4 legal balls/,
   );
   assert.match(
     q("What is the score in the first innings?"),
@@ -68,6 +68,11 @@ test("specific player, innings, extras, over and recent-delivery answers are gro
   assert.match(q("What happened in the last 2 balls?"), /Last 2 recorded/);
   assert.match(q("Highest scoring over?"), /innings 1 over 1 with 11 runs/);
   assert.equal(q("Invent " + batter + " batting stats"), refusal);
+  assert.equal(
+    q("How many wickets did Rohit Sharma take in innings 1?"),
+    refusal,
+  );
+  assert.equal(q("Who is the captain in innings 1?"), refusal);
 });
 
 test("AI paraphrase selection can only return a stored fact and refuses unknown output", async () => {

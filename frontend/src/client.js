@@ -28,7 +28,9 @@ export function useMatch() {
       return null;
     }
   });
-  const [status, online] = useState(m ? "Saved score" : "Connecting");
+  const [status, online] = useState(
+    navigator.onLine ? (m ? "Saved score" : "Connecting") : "Offline",
+  );
   const [balls, feed] = useState([]),
     [messages, chat] = useState([]),
     [board, rank] = useState([]);

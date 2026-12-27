@@ -22,7 +22,13 @@ export function supported(endpoint) {
     return false;
   }
 }
-export function alerts(app, protect, db, hub) {
+export function alerts(
+  app,
+  protect,
+  db,
+  hub,
+  sendNotification = webpush.sendNotification,
+) {
   const {
     VAPID_PUBLIC_KEY: key,
     VAPID_PRIVATE_KEY: secret,
@@ -68,25 +74,23 @@ export function alerts(app, protect, db, hub) {
         [e.cycleId],
       );
       for (const { subscription } of rows) {
-        webpush
-          .sendNotification(
-            subscription,
-            JSON.stringify({
-              title: "Wicket! " + e.team + " " + e.score + "/" + e.wickets,
-              body:
-                e.batter + " · " + e.dismissal + " after " + e.overs + " overs",
-              seq: e.seq,
-            }),
-            { TTL: 30, timeout: 6000 },
-          )
-          .catch(async (err) => {
-            if ([404, 410].includes(err.statusCode))
-              await db
-                .query("delete from alerts where endpoint=$1", [
-                  subscription.endpoint,
-                ])
-                .catch(() => {});
-          });
+        sendNotification(
+          subscription,
+          JSON.stringify({
+            title: "Wicket! " + e.team + " " + e.score + "/" + e.wickets,
+            body:
+              e.batter + " · " + e.dismissal + " after " + e.overs + " overs",
+            seq: e.seq,
+          }),
+          { TTL: 30, timeout: 6000 },
+        ).catch(async (err) => {
+          if ([404, 410].includes(err.statusCode))
+            await db
+              .query("delete from alerts where endpoint=$1", [
+                subscription.endpoint,
+              ])
+              .catch(() => {});
+        });
       }
     }
     if (e.done && e.innings === 2)

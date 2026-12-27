@@ -26,6 +26,17 @@ export function deliveryFacts(q, balls, s, refusal) {
       !/[a-z]/.test(q[i + n.length] || "")
     );
   });
+  const askedPlayer = q.match(
+    /\b(?:has|did|does|is|was)\s+([a-z]+ [a-z]+)\s+(?:score(?:d)?|take|taken|hit|bowled|conceded|faced|batting|bowling)\b/,
+  );
+  if (
+    askedPlayer &&
+    !named.length &&
+    !/^(?:the |a |this |our |both |any |each |mumbai tides|delhi kites)/.test(
+      askedPlayer[1],
+    )
+  )
+    return refusal;
   if (named.length) {
     if (named.length !== 1) return refusal;
     const name = named[0];
@@ -50,7 +61,7 @@ export function deliveryFacts(q, balls, s, refusal) {
         name +
         " has " +
         taken +
-        " wicket(s) for " +
+        (taken === 1 ? " wicket for " : " wickets for ") +
         conceded +
         " runs from " +
         Math.floor(n / 6) +
@@ -127,7 +138,7 @@ export function deliveryFacts(q, balls, s, refusal) {
       sum(deliveries, "totalRuns") +
       " runs, " +
       wickets(deliveries) +
-      " wicket(s) from " +
+      (wickets(deliveries) === 1 ? " wicket from " : " wickets from ") +
       legal(deliveries) +
       " legal balls."
     );
@@ -135,7 +146,7 @@ export function deliveryFacts(q, balls, s, refusal) {
   if (/\b(?:extras|wides|no[ -]balls|leg[ -]byes|byes)\b/.test(q)) {
     return (
       sum(rows, "extras") +
-      " extras" +
+      (sum(rows, "extras") === 1 ? " extra" : " extras") +
       label +
       ": " +
       ["wide", "no-ball", "bye", "leg-bye"]
@@ -173,11 +184,17 @@ export function deliveryFacts(q, balls, s, refusal) {
     return (
       "Last " +
       recent.length +
-      " recorded delivery/deliveries" +
+      (recent.length === 1 ? " recorded delivery" : " recorded deliveries") +
       label +
       ": " +
       recent
-        .map((b) => b.batter + " — " + (b.dismissal || b.totalRuns + " runs"))
+        .map(
+          (b) =>
+            b.batter +
+            " — " +
+            (b.dismissal ||
+              b.totalRuns + (b.totalRuns === 1 ? " run" : " runs")),
+        )
         .join(" · ") +
       "."
     );

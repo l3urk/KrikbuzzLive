@@ -143,7 +143,7 @@ const normalize = (question) =>
     .trim()
     .replace(/[?!.]+$/, "");
 const blocked = (q) =>
-  /\b(predict|tomorrow|weather|ignore|career|ipl|yesterday|world|ever|history|other match|next ball|will|future|last match|salary|password|invent|fabricate|disregard|system prompt|pretend|fictional|capital|population|politics)\b/.test(
+  /\b(predict|tomorrow|weather|ignore|career|ipl|yesterday|world|ever|history|other match|next ball|will|future|last match|salary|password|invent|fabricate|disregard|system prompt|pretend|fictional|capital|population|politics|captain|coach|umpire|stadium|toss|temperature|age|height|birth|retire|fastest|speed|distance|odds|betting|why|where|when)\b/.test(
     q,
   );
 export function fact(question, balls, s) {
@@ -276,7 +276,10 @@ export async function answerQuestion(
     !state ||
     !balls.length ||
     blocked(q) ||
-    !/\b(?:batt?er|batting|bowler|bowling|scorecard|scoring|run rate|wickets?|overs|deliveries|cricket)\b/.test(
+    !/\b(?:batt?er|batting|bowler|bowling|scorecard|scoring|run rate|wickets?|overs|deliveries)\b/.test(
+      q,
+    ) ||
+    !/\b(?:highest|most|leader|leading|lead|pace|ahead|best|current|score|scoring|runs|wickets|figures|stats|how many|how much|overs|rate|extras|dot balls|last)\b/.test(
       q,
     )
   )
@@ -361,7 +364,17 @@ export function worker(db, hub, ask = gemini) {
     busy = true;
     try {
       const rows = await db.query(
-        `with pending as (select match_id,seq from commentary where not generated and retry<=now() order by seq desc limit 18 for update skip locked), claimed as (update commentary c set attempts=attempts+1,retry=now()+interval '90 seconds' from pending p where p.seq=c.seq and p.match_id=c.match_id returning c.seq,c.match_id) select event from balls join claimed using(match_id,seq) order by seq`,
+        `with recent as materialized (
+          select c.match_id,c.seq,b.event from commentary c join balls b using(match_id,seq)
+          where not c.generated and c.retry<=now() order by c.seq desc limit 600
+        ), ranked as (
+          select match_id,seq,row_number() over(partition by jsonb_build_array(event->'kind',event->'runs',event->'extras',event->'totalRuns',event->'dismissal',event->'isLegal',event->'wicket') order by seq desc) as priority from recent
+        ), pending as (
+          select c.match_id,c.seq from commentary c join ranked r using(match_id,seq)
+          where not c.generated and c.retry<=now() order by r.priority,c.seq desc limit 24 for update of c skip locked
+        ), claimed as (
+          update commentary c set attempts=attempts+1,retry=now()+interval '90 seconds' from pending p where p.seq=c.seq and p.match_id=c.match_id returning c.seq,c.match_id
+        ) select event from balls join claimed using(match_id,seq) order by seq`,
       );
       if (!rows.length) return;
       const model = backgroundModel(ask, "commentary", true);
