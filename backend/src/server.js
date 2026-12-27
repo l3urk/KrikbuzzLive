@@ -1,3 +1,4 @@
+import { database } from "./db.js";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
@@ -9,7 +10,10 @@ dotenv.config({
 });
 const config = settings.parse(process.env);
 const log = pino({ level: config.LOG_LEVEL });
-const server = createApp(config).listen(config.PORT, "0.0.0.0", () =>
+const db = database(process.env.DATABASE_URL);
+await db.init();
+config.JWT_SECRET = process.env.JWT_SECRET;
+const server = createApp(config, db).listen(config.PORT, "0.0.0.0", () =>
   log.info({ port: config.PORT }, "API ready"),
 );
 for (const signal of ["SIGTERM", "SIGINT"])
