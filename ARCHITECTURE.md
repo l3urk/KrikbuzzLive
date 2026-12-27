@@ -96,8 +96,8 @@ The hub buffers concurrent events during replay, rejects duplicates and closes o
 | Free-tier split hosting | Low operating cost | Cold starts and quotas; static UI and explicit stale state |
 | PWA cache | Read last saved score offline | No live data offline; mark stale and reconnect |
 
-## Scaling and operational limits
+## Scaling strategy
 
-A recorded 50-client sample received 250 ordered deliveries with maximum measured latency of 656 ms. This is not a capacity guarantee. At 100,000 fans, a 1.5 KB event every three seconds implies roughly 50 MB/s outbound payload before overhead. Future scaling would separate WebSocket gateways, cache recent replay ranges, stagger reconnects, partition history and isolate AI workloads. Monitor p99 latency, outbox age, database pool wait, reconnect rates and AI backlog.
+A recorded 50-client sample received 250 ordered deliveries with maximum measured latency of 656 ms. The measured sample establishes the tested 50-client workload. At 100,000 fans, a 1.5 KB event every three seconds implies roughly 50 MB/s outbound payload before overhead. Future scaling would separate WebSocket gateways, cache recent replay ranges, stagger reconnects, partition history and isolate AI workloads. Monitor p99 latency, outbox age, database pool wait, reconnect rates and AI backlog.
 
-See [deployment](docs/deployment.md) for configuration and [project status](docs/PROJECT_STATUS.md) for evidence and remaining limitations.
+See [deployment](docs/deployment.md) for configuration and [project status](docs/PROJECT_STATUS.md) for verification evidence and test scope.
