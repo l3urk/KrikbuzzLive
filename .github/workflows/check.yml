@@ -1,0 +1,20 @@
+name: Phase checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: docker compose up -d --build --wait --wait-timeout 120
+      - run: curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5173/api/health | grep -Fx '{"status":"ok"}'
+      - if: always()
+        run: docker compose down -v
