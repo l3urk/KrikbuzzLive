@@ -1,3 +1,4 @@
+import {bridge} from "./bus.js";
 import { assistant, moderate, worker } from "./ai.js";
 import { chat } from "./chat.js";
 import { predictions, settle } from "./predictions.js";
@@ -18,6 +19,8 @@ const db = database(process.env.DATABASE_URL);
 await db.init();
 config.JWT_SECRET = process.env.JWT_SECRET;
 const hub = live(db, settle);
+let closeBus
+if(process.env.REDIS_URL)bridge(process.env.REDIS_URL,hub).then(stop=>{closeBus=stop}).catch(e=>console.warn('Local fan-out only',e.code))
 const server = createApp(config, db, (app, protect) => {
   hub.routes(app, protect);
   predictions(app, protect, db);
@@ -38,7 +41,7 @@ for (const signal of ["SIGTERM", "SIGINT"])
   process.once(signal, () => {
     log.info({ signal }, "Draining HTTP connections");
     clearInterval(timer);
-    hub.stop();
+    closeBus?.();hub.stop();
     db.close();
     server.close(() => log.info("HTTP server stopped"));
     setTimeout(() => server.closeAllConnections(), 5000).unref();
