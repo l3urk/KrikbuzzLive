@@ -27,3 +27,5 @@ Outstanding decisions include the submission deadline, handling of unfinished pr
 - Phase 5 passed duplicate race, locking, adjacent scoring and idempotent settlement.
 
 - Phase 6 passed moderation, rejection, failure and rate-limit tests with stub moderation.
+
+- Phases 7–11 passed grounded answer tests, mobile and desktop smoke tests, offline reload, and build. Hosted commentary confirmed.

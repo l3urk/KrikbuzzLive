@@ -23,6 +23,7 @@ export function createApp(config, db, register) {
     ),
   );
   app.use((e, req, res, _next) => {
+    if (res.headersSent) return _next(e);
     const code =
       e instanceof ZodError
         ? 400

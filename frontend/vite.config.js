@@ -6,6 +6,10 @@ export default defineConfig(({ mode }) => ({
   server: {
     strictPort: true,
     proxy: {
+      "/ws": {
+        target: process.env.BACKEND_URL || "http://localhost:3000",
+        ws: true,
+      },
       "/api":
         process.env.BACKEND_URL ||
         loadEnv(mode, "..", "BACKEND_").BACKEND_URL ||

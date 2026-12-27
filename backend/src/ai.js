@@ -96,7 +96,13 @@ export function fact(question, balls, s) {
         .join(", ") +
       " with " +
       max +
-      (bat ? " runs." : " wickets.")
+      (bat
+        ? max === 1
+          ? " run."
+          : " runs."
+        : max === 1
+          ? " wicket."
+          : " wickets.")
     );
   };
   if (
@@ -222,8 +228,15 @@ export function worker(db, hub, ask = gemini) {
       );
       if (!rows.length) return;
       const result = await ask(
-        'Write one concise energetic cricket commentary sentence per event. Only report the supplied batter, bowler, dismissal, kind and runs. No imagined shots, locations, tactics, history or statistics. Do not mention score or sequence in prose. Output {"lines":[{"seq":1,"text":"..."}]} with the actual seq for each event.',
-        rows.map((r) => r.event),
+        'Write one concise energetic cricket commentary sentence per event. Only report the supplied batter, bowler, dismissal, kind and runs. No imagined shots, locations, tactics, history or statistics. Report totalRuns as the total delivery value. Never infer individual totals. Do not mention score or sequence in prose. Output {"lines":[{"seq":1,"text":"..."}]} with the actual seq for each event.',
+        rows.map(({ event: e }) => ({
+          seq: e.seq,
+          bowler: e.bowler,
+          batter: e.batter,
+          totalRuns: e.totalRuns,
+          kind: e.kind,
+          dismissal: e.dismissal,
+        })),
         15000,
       );
       if (!Array.isArray(result?.lines)) return;
@@ -236,7 +249,7 @@ export function worker(db, hub, ask = gemini) {
             text.length > 240 ||
             /\n|https?:/.test(text) ||
             [...text.matchAll(/\d+/g)].some(
-              ([n]) => ![e.runs, e.totalRuns, e.extras].includes(+n),
+              ([n]) => ![e.totalRuns].includes(+n),
             )
           )
             continue;

@@ -34,8 +34,12 @@ export function live(db, settle = async () => {}) {
       else deliver(ws, e);
     }
   }
+  let again = false;
   async function flush() {
-    if (publishing) return;
+    if (publishing) {
+      again = true;
+      return;
+    }
     publishing = true;
     try {
       const rows = await db.query("select * from outbox order by id limit 200");
@@ -46,6 +50,10 @@ export function live(db, settle = async () => {}) {
         ]);
     } finally {
       publishing = false;
+      if (again) {
+        again = false;
+        await flush();
+      }
     }
   }
   async function tick(interval = 2700, generate = roll) {
@@ -74,7 +82,9 @@ export function live(db, settle = async () => {}) {
         const fallback =
           event.batter +
           " • " +
-          (event.wicket ? event.dismissal : event.totalRuns + " runs") +
+          (event.wicket
+            ? event.dismissal
+            : event.totalRuns + (event.totalRuns === 1 ? " run" : " runs")) +
           (event.kind === "normal" ? "" : " · " + event.kind);
         await q(
           "insert into commentary(match_id,seq,line) values('demo',$1,$2)",
@@ -89,7 +99,12 @@ export function live(db, settle = async () => {}) {
           "update matches set seq=$1,state=$2,due=statement_timestamp()+$3*interval '1 millisecond' where id='demo'",
           [event.seq, s, interval],
         );
-        await queue(q, { ...event, line: fallback });
+        await queue(q, {
+          ...event,
+          line: fallback,
+          state: s,
+          createdAt: Date.now(),
+        });
         if (event.endOver || s.done) await settle(q, event);
         return event;
       });
@@ -183,10 +198,10 @@ export function live(db, settle = async () => {}) {
           () =>
             tick(
               Math.min(
-                2750,
+                2500,
                 Math.max(
                   500,
-                  Number(process.env.SIMULATOR_INTERVAL_MS) || 2700,
+                  Number(process.env.SIMULATOR_INTERVAL_MS) || 2500,
                 ),
               ),
             ).catch(report),
