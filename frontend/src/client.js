@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-const host = import.meta.env.VITE_API_URL || "";
+export const host = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const base = "/api/matches/demo";
 export async function api(path = "", data, token) {
   const r = await fetch(

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bell, BellOff } from "lucide-react";
-import { api } from "./client.js";
+import { api, host } from "./client.js";
 export function Alerts({ session, login, cycle }) {
   const [active, set] = useState(() => localStorage.getItem("wicket-alerts"));
   const [err, error] = useState(""),
@@ -24,7 +24,7 @@ export function Alerts({ session, login, cycle }) {
           const endpoint = sub.endpoint;
           await sub.unsubscribe();
           if (session)
-            await fetch("/api/matches/demo/alerts", {
+            await fetch(host + "/api/matches/demo/alerts", {
               method: "DELETE",
               headers: {
                 "Content-Type": "application/json",

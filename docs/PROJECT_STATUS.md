@@ -1,6 +1,6 @@
 # Project status · 27 December 2026
 
-[Public demo](https://krikbuzz-live-kbhe.onrender.com) · [Test contract](contract.md) · [Operations](deployment.md) · [Technical walkthrough](walkthrough.md)
+[Vercel frontend](https://krikbuzz-live-ten-kappa.vercel.app) · [Full-stack demo](https://krikbuzz-live-kbhe.onrender.com) · [Test contract](contract.md) · [Operations](deployment.md) · [Technical walkthrough](walkthrough.md)
 
 ## Verified on the public demo
 
@@ -26,7 +26,7 @@ Reconnecting with since=151 produced 152, 153, 154 in order. This short sample i
 - Phases 4–6 covered reconnect ordering, a 50-client local run, concurrent duplicate predictions, idempotent scoring, moderation failures and chat throttling.
 - Phase 7 implemented queued Gemini commentary, deterministic answer validation and refusal tests.
 - Phases 8–11 connected the match UI. Local Chromium checks at 375 and 1280 pixels covered account creation, predictions, Ask, scorecard and offline reload.
-- Phase 12 verified delivery between two local hubs via Redis. The public deployment uses one Node instance.
+- Phase 12 verified delivery between two local hubs via Redis. The public deployment uses one Render instance with Upstash Redis. Upstash reported live PUBLISH and SUBSCRIBE commands.
 - Phases 13–15 added isolated integration checks, live deployment, contract notes and walkthrough material. The bonus tests check push endpoint restrictions, durable commentary retries, restart recovery and validated highlights.
 
 ## Limitations

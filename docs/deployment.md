@@ -1,6 +1,10 @@
 # Deployment
 
-The public demo uses a single Render free Node service in Singapore and a dedicated Supabase PostgreSQL project in the same region. Express serves the Vite build and upgrades /ws. Keeping one origin lets evaluators use a single URL for all checks. A separate Vercel project is unnecessary for this deployment.
+[The Vercel frontend](https://krikbuzz-live-ten-kappa.vercel.app) serves the React app. [Render](https://krikbuzz-live-kbhe.onrender.com) hosts Express, WebSockets, the simulator and a second copy of the frontend. Give the Render origin to evaluators who append /api or /ws to a single URL. The static frontend can load while the free backend wakes up. Live data still needs Render.
+
+Both deployments use this repository. Vercel builds from the repository root with Node 24, `npm ci --include=dev`, `npm run build` and output directory `frontend/dist`. Set `VITE_API_URL=https://krikbuzz-live-kbhe.onrender.com` in Vercel. Only the backend origin is public. Set `FRONTEND_URL=https://krikbuzz-live-ten-kappa.vercel.app` on Render to allow that origin, and leave VITE_API_URL unset on Render. Vercel was deployed from uploaded source. For automatic updates, authorize the Vercel GitHub integration for this repository and link main in the project's Git settings.
+
+Render connects to a dedicated Supabase PostgreSQL project and an Upstash Redis database in Singapore. Redis distributes event envelopes on `krik:demo:v1` over TLS. One hosted Node instance currently publishes and subscribes. PostgreSQL remains authoritative for replay and prediction settlement.
 
 ## Reproduce
 
