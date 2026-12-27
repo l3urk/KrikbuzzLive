@@ -19,3 +19,5 @@ Outstanding decisions include the submission deadline, handling of unfinished pr
 - Phase 1 passed database initialization, rollback and uniqueness tests on PostgreSQL.
 
 - Phase 2 passed signup, login, duplicate, role escalation and bearer checks.
+
+- Phase 3 passed tests for extras, dismissals, free hits, full innings and early chase.
