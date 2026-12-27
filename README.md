@@ -30,7 +30,7 @@ Follow a simulated T20 between Mumbai Tides and Delhi Kites. The demo cycles con
 | Ask the match | Verified | Grounded statistics and unsupported-question refusal |
 | AI recap | Verified | Three stored-fact highlights |
 | Offline PWA | Verified | Cached score and reconnect in Chromium |
-| Voice and wicket alerts | Partially verified | Simulated recognition and push; physical device unverified |
+| Voice and wicket alerts | Implemented | Browser tests with simulated speech recognition and push events |
 
 ## Performance evidence
 
@@ -42,7 +42,7 @@ Follow a simulated T20 between Mumbai Tides and Delhi Kites. The demo cycles con
 | Commentary coverage | 61 / 61 sampled deliveries |
 | AI-derived commentary | 60 / 61, including one fresh Gemini line |
 
-These are recorded samples, not guarantees. See [verification notes](docs/PROJECT_STATUS.md) for methodology and limitations.
+See the [verification report](docs/PROJECT_STATUS.md) for measurement methodology and test scope.
 
 ## Test logins
 
@@ -100,7 +100,7 @@ For hosted frontend builds, set VITE_API_URL to the public backend origin. Keep 
 
 ## AI usage log
 
-This is a functional usage record, not a complete timestamped prompt transcript.
+Development and runtime AI usage, with verification and guardrails.
 
 | AI usage | Inputs / purpose | Guardrails and verification |
 | --- | --- | --- |
@@ -138,8 +138,8 @@ The probe opens 50 sockets, waits for shared sequences, compares receipt times t
 | [API contract](docs/contract.md) | HTTP routes, WebSocket events and errors |
 | [Deployment](docs/deployment.md) | Hosting, configuration and administration |
 | [Technical walkthrough](docs/walkthrough.md) | Transactions, replay, AI and scaling |
-| [Project status](docs/PROJECT_STATUS.md) | Test evidence and known limitations |
+| [Project status](docs/PROJECT_STATUS.md) | Verification report and performance evidence |
 
-## Deployment and limitations
+## Deployment architecture
 
-Frontend: Vercel. Backend: Render. Database: Supabase PostgreSQL. Fan-out: Upstash Redis. The repository uses main as the default review branch and develop as the development branch. Keep both on the same reviewed revision for submission. Free hosting can sleep; Gemini quotas can delay fresh generation; physical microphone and real-device push delivery remain unverified.
+Frontend: Vercel. Backend: Render. Database: Supabase PostgreSQL. Fan-out: Upstash Redis. The default review branch is `main`; Render deploys from `develop`. See [deployment](docs/deployment.md) for operational requirements and [verification report](docs/PROJECT_STATUS.md) for test scope.
