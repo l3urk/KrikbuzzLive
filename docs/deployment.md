@@ -24,6 +24,6 @@ UPDATE cricket.users SET role = 'admin' WHERE id = '<verified-user-uuid>'::uuid;
 
 Use the resulting account's bearer token for simulator operations. Restore the fan role with the same restricted update when testing is complete.
 
-## Operational limits
+## Operations and monitoring
 
-Free compute can sleep on inactivity. A restart resumes from the committed state and does not invent missed downtime deliveries. Cold starts are separate from steady-state delivery. Check service availability before judging. Storage grows with match history. Monitor database space, delivery intervals, pending commentary, Redis traffic and provider quotas. Avoid load tests while changing releases. Rotate exposed credentials in the provider and update the private service settings before revoking a working key.
+Free compute can sleep on inactivity. A restart resumes from the committed state and does not invent missed downtime deliveries. Cold starts are separate from steady-state delivery. Check the health endpoint before running a live performance probe. Storage grows with match history. Monitor database space, delivery intervals, pending commentary, Redis traffic and provider quotas. Avoid load tests while changing releases. Rotate exposed credentials in the provider and update the private service settings before revoking a working key.
