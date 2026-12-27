@@ -52,6 +52,18 @@ services:
       BACKEND_URL: http://backend:3000
     depends_on:
       backend: { condition: service_healthy }
+    # A running container does not mean Vite's HTTP proxy is listening yet.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173/api/health').then(async r=>process.exit(r.ok && (await r.json()).status==='ok'?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 volumes:
   pgdata: {}
   cache: {}
